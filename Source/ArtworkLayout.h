@@ -42,9 +42,9 @@ inline ArtworkLayout artworkLayout(int width,int height){
 namespace instinct {
 struct SeppoLayout {
     UIBox art,nose;
-    std::array<UIBox,2> knobs,labels;
+    std::array<UIBox,3> knobs,labels;
 };
-// Art is slightly oversized vertically for a print-like crop. Only two responsive hotspots.
+// Art is slightly oversized vertically for a print-like crop. Three responsive hotspots.
 inline SeppoLayout seppoLayout(int width,int height) {
     SeppoLayout out;
     int square=std::min(int(height*1.04f),int(width*.73f));
@@ -56,11 +56,13 @@ inline SeppoLayout seppoLayout(int width,int height) {
     int size=std::clamp(int(std::lround(square*.205f)),58,110);
     out.knobs[0]=centre(136,120,size);out.knobs[1]=centre(240,101,size);
     out.nose=centre(201,194,std::clamp(int(std::lround(square*.17f)),52,100));
+    out.knobs[2]=out.nose;
     int labelW=std::clamp(out.art.x-14,70,152);
     for(int i=0;i<2;++i){
         int x=i?width-10-labelW:10;
         out.labels[i]={x,out.knobs[i].cy()-14,labelW,36};
     }
+    out.labels[2]={10,out.nose.cy()+30,labelW,36};
     return out;
 }
 }

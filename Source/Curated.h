@@ -31,8 +31,9 @@ inline Patch discover(Patch current,uint32_t& seed){
 struct Range {float lo,hi;};
 inline constexpr std::array<int,3> toneParams{Brightness,Warmth,Texture};
 inline constexpr std::array<int,1> spaceParams{Space};
-inline constexpr std::array<const char*,2> dialNames{"Tone","Space"};
+inline constexpr std::array<const char*,3> dialNames{"Tone","Space","Grit"};
 inline Range curatedRange(const Patch& p,int dial){
+    if(dial==2)return {0.f,1.f};
     auto a=factorySlot(p.category,patchSlot(p));int c=std::clamp(p.category,0,4);
     if(dial==0){
         constexpr float depth[]{.20f,.23f,.23f,.25f,.23f};
@@ -42,10 +43,12 @@ inline Range curatedRange(const Patch& p,int dial){
     float center=a.m[Space];return {clip(center-.24f),clip(std::max(center,std::min(center+.25f,maxWet[c])))};
 }
 inline float dialValue(const Patch& p,int dial){
+    if(dial==2)return clip(p.grit);
     auto r=curatedRange(p,dial);float v=p.m[dial==0?Brightness:Space];
     return clip((v-r.lo)/std::max(.0001f,r.hi-r.lo));
 }
 inline Patch setCuratedDial(Patch p,int dial,float norm){
+    if(dial==2){p.grit=clip(norm);return p;}
     auto a=factorySlot(p.category,patchSlot(p));auto bounds=curatedRange(p,dial);
     float v=mix(bounds.lo,bounds.hi,clip(norm));
     if(dial==0){

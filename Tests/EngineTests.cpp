@@ -64,13 +64,14 @@ int main(int argc,char** argv){
         UIBox canvas{0,0,w-24,h-247};
         auto l=seppoLayout(canvas.w,canvas.h);
         check(canvas.contains(l.nose),"new nose outside canvas");
-        for(int i=0;i<2;++i){
-            check(canvas.contains(l.knobs[i]),"new eye outside canvas");
-            check(!l.knobs[i].overlaps(l.nose),"new nose overlap");
+        for(int i=0;i<3;++i){
+            check(canvas.contains(l.knobs[i]),"new control outside canvas");
+            if(i<2)check(!l.knobs[i].overlaps(l.nose),"new nose overlap");
             check(canvas.contains(l.labels[i]),"new value label outside canvas");
             UIBox header=l.labels[i];header.y-=22;header.h=20;
             UIBox footer=l.labels[i];footer.y+=39;footer.h=19;
             check(canvas.contains(header)&&canvas.contains(footer),"new callout outside canvas");
+            for(int j=0;j<i;++j)check(!l.labels[i].overlaps(l.labels[j]),"new labels overlap");
         }
         check(!l.knobs[0].overlaps(l.knobs[1]),"new eyes overlap");
     }
@@ -169,8 +170,9 @@ int main(int argc,char** argv){
         auto discovered=discover(anchor,seed);
         check(curatedIndex(discovered)>=0&&curatedIndex(discovered)!=i,"discover outside roster");
         for(int j=0;j<6;++j)check(discovered.m[j]==factorySlot(c,patchSlot(discovered)).m[j],"discover changed preset values");
-        for(float tone:{0.f,.5f,1.f})for(float space:{0.f,.5f,1.f}){
-            auto p=setCuratedDial(setCuratedDial(anchor,0,tone),1,space);
+        for(float tone:{0.f,.5f,1.f})for(float space:{0.f,.5f,1.f})for(float grit:{0.f,.5f,1.f}){
+            auto p=setCuratedDial(setCuratedDial(setCuratedDial(anchor,0,tone),1,space),2,grit);
+            check(std::abs(dialValue(p,2)-grit)<.001f&&p.grit==grit,"grit mapping");
             check(p.m[Movement]==anchor.m[Movement]&&p.m[Punch]==anchor.m[Punch],"curated envelope or motion changed");
             check(std::abs(dialValue(p,0)-tone)<.001f&&std::abs(dialValue(p,1)-space)<.001f,"curated control inverse");
             if(c==0)check(p.m[Space]<=.171f,"bass effect too wet");
@@ -198,6 +200,18 @@ int main(int argc,char** argv){
         }
     }
     std::cout<<"250 generated/varied sounds: PASS; RMS "<<generatedMin<<" .. "<<generatedMax<<"; peak "<<generatedPeak<<"\n";
+    // Controlled A/B with identical deterministic note-on history.
+    {
+        Engine dry,dirty;
+        auto p=curatedPreset(0,0);p.m[Space]=0;
+        dry.setPatch(p);dry.prepare(48000);p.grit=1;dirty.setPatch(p);dirty.prepare(48000);
+        dry.noteOn(0,36,.85f);dirty.noteOn(0,36,.85f);
+        double difference=0;Stats a,b;
+        for(int i=0;i<24000;++i){auto x=dry.next(),y=dirty.next();a.add(x);b.add(y);difference+=std::abs(x.l-y.l);}
+        check(difference/24000>.005,"grit has no tangible effect");
+        check(b.rms()/a.rms()<2.3,"grit gain jump excessive");
+        std::cout<<"Grit 808 A/B: PASS; RMS ratio "<<b.rms()/a.rms()<<"\n";
+    }
     // Isolate MIDI pitch, sustain and release with low FX.
     auto p=factory(0,0);p.m[Space]=0;p.m[Movement]=0;e.setPatch(p);e.prepare(48000);
     e.sustain(0,true);e.noteOn(0,48,1);

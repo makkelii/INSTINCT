@@ -1,6 +1,6 @@
-# SEPPO v0.6.0 — Classic synth
+# SEPPO v0.7.0 — Classic synth
 
-Formerly INSTINCT. SEPPO is a two-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
+Formerly INSTINCT. SEPPO is a three-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
 
 ## Sound palette
 
@@ -17,13 +17,14 @@ Exactly 30 hand-selected sound archetypes are shown in the normal preset browser
 
 These are original synthesized interpretations of familiar instrument types, not recordings or exact branded preset reproductions. All 155 previous recipes remain internally available to restore existing session states, but are not exposed as random presets in the new browser. An old non-curated sound appears as a Project sound until a new classic is selected.
 
-### Two performance controls
+### Three performance controls
 
 - **Tone** (left eye) — darker/warmer to brighter, limited around the selected sound's design. Internally controls brightness, warmth and a small amount of related texture where appropriate.
 - **Space** (right eye) — dry to roomy, using category- and preset-specific bounds. Bass ambience is capped at 17% for curated bass sounds.
-- **Discover a classic** or click Seppo's nose — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
-- **Undo** — restores previous preset or control adjustment. Double-click either eye to reset that control to its preset default.
-- All existing host parameters are retained, including the 12 previous parameter IDs. The UI only offers the two bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
+- **Grit** (nose) — bounded parallel harmonic saturation, from gentle warmth to trap-bass crunch depending on the preset. The muzzle visibly scrunches as the control increases, including automation.
+- **Discover a classic** — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
+- **Undo** — restores previous preset or control adjustment. Double-click any control to reset that control to its preset default.
+- All 12 existing host parameter IDs are retained and Grit is added with a zero default for previous states. Updated recipes change the sound of some older sessions; keep v0.6 for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
 
 ## Install / update
 
@@ -50,11 +51,24 @@ DSP-only tests: `cmake -S . -B build-dsp -DINSTINCT_BUILD_PLUGIN=OFF` then build
 
 ## Architecture and validation
 
-- Engine.h: 16 voices, band-limited morphing wavetable, phase modulation, plucked-string delay feedback, modal percussion, additive drawbars, resonant and formant filters, stereo FX, and 155 stored recipes.
-- Curated.h: selectable 30-sound palette, bounded two-dial mapping, discovery logic.
+- Engine.h: 16 voices, band-limited morphing wavetable, phase modulation, plucked-string delay feedback, modal percussion, additive drawbars, resonant and formant filters, stereo FX, and 155 stored recipes, including independent saw satellites, dual FM-pair electric keys and exponential bass envelopes.
+- Curated.h: selectable 30-sound palette, bounded three-dial mapping, discovery logic.
 - PluginProcessor: unchanged legacy parameter IDs, state migration, sample-position MIDI events and audio output.
-- PluginEditor / ArtworkLayout: custom portrait instrument, two clickable eyes, clickable nose, responsive layout and keyboard.
+- PluginEditor / ArtworkLayout: custom portrait instrument, two draggable eyes, scrunching nose, responsive layout and keyboard.
 - Tests: validates original 155 stored recipes, generator compatibility, MIDI, pitch tracking, signal levels, curated control combinations and editor geometry. Numerical tests do not guarantee subjective sound quality.
 - The mascot is the previously approved stylized illustration, embedded in the binary.
 
 Oversampling, sample-library-quality acoustic emulation, user preset library and full pluginval/host tests are not implemented. Review JUCE and VST3 dependency licenses and product naming rights before distribution.
+
+## v0.7 sound design notes and research
+
+This release applies general synthesis techniques rather than importing samples, original patches, or proprietary implementation details.
+
+- 808 Sub / Crunch 808: tuned sine foundation with a shorter initial pitch transient and exponential decay; a restrained stereo signal and preset-limited saturation. See [Sound On Sound — Practical Bass Drum Synthesis](https://www.soundonsound.com/techniques/practical-bass-drum-synthesis), [Roland TR-808 manual](https://www.rolandcloud.com/getattachment/29827606-079c-4cf0-9777-e81ef9769868/TR-808-Manual-E.pdf) and [Attack Magazine — 808-Style Booms](https://www.attackmagazine.com/technique/synth-secrets/808-style-booms/).
+- Super Saw / ensemble pads: a central oscillator and six independent saw phases, irregular detune spacing and stereo weighted mixing. See [Roland JP-8000 owner's manual](https://static.roland.com/assets/media/pdf/JP-8000_OM.pdf), and the [KVR DSP discussion on detuning and phase](https://www.kvraudio.com/forum/viewtopic.php?start=75&t=258924). Values are original tunings, not claimed to reproduce a hardware oscillator.
+- FM Electric Piano / Reed Electric: two phase-modulated pairs; a body component and short tine overtone with velocity and keyboard-dependent modulation. See [Yamaha DX7 owner's manual](https://analogpolyphonic.com/public/files/yamaha-dx7-owners-manual.pdf), [Korg opsix manual](https://cdn.korg.com/us/support/download/files/80ddefbfe42133eb54b7ea75a50c99ac.pdf), and [Dave Bristow's FM interview](https://www.muzines.co.uk/articles/dave-bristow-on-the-yamaha-dx7/6076).
+- Fingerstyle Bass: shaped excitation, damped feedback and more restrained body resonance; see [Sound On Sound — Synthesizing Plucked Strings](https://www.soundonsound.com/techniques/synthesizing-plucked-strings).
+- House Organ and Mallet Keys use distinct additive drawbar and decaying modal models rather than relying solely on wavetable blends.
+- Grit is a separate host-automatable parameter, with smoothed response, preset-specific maximum intensity, dry/wet blend, gain compensation and reduced effect on extreme high notes. Not fully oversampled; some nonlinear aliasing remains possible.
+
+These references support design choices, not a claim of exact emulation. Musical quality remains subjective and needs listening tests in a host.
