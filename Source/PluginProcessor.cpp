@@ -12,6 +12,7 @@ AudioProcessorValueTreeState::ParameterLayout InstinctProcessor::layout() {
     p.add(std::make_unique<AudioParameterChoice>(ParameterID{"category",1},"Category",StringArray{"Bass","Lead","Keys","Pad","Pluck"},2));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"patch",1},"Patch",0,19,0));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"classic",1},"Classic preset",0,3,0));
+    p.add(std::make_unique<AudioParameterInt>(ParameterID{"style",1},"Style preset",0,instinct::stylesPerCategory,0));
     return p;
 }
 InstinctProcessor::InstinctProcessor()
@@ -19,17 +20,17 @@ InstinctProcessor::InstinctProcessor()
      state(*this,nullptr,"INSTINCT_STATE",layout()) {
     for(int i=0;i<6;++i) params[i]=state.getRawParameterValue(instinct::macroIds[i]);
     params[6]=state.getRawParameterValue("gain");params[7]=state.getRawParameterValue("glide");
-    params[8]=state.getRawParameterValue("category");params[9]=state.getRawParameterValue("patch");params[10]=state.getRawParameterValue("classic");
+    params[8]=state.getRawParameterValue("category");params[9]=state.getRawParameterValue("patch");params[10]=state.getRawParameterValue("classic");params[11]=state.getRawParameterValue("style");
 }
 instinct::Patch InstinctProcessor::getPatch() const {
     instinct::Patch p;
     for(int i=0;i<6;++i) p.m[i]=params[i]->load();
-    p.gain=params[6]->load();p.glide=params[7]->load();p.category=int(params[8]->load());p.index=int(params[9]->load());p.classic=int(params[10]->load());
+    p.gain=params[6]->load();p.glide=params[7]->load();p.category=int(params[8]->load());p.index=int(params[9]->load());p.classic=int(params[10]->load());p.style=int(params[11]->load());
     return p;
 }
 void InstinctProcessor::applyPatch(const instinct::Patch& p) {
     auto set=[&](const char* id,float v){if(auto* q=state.getParameter(id)){q->beginChangeGesture();q->setValueNotifyingHost(q->convertTo0to1(v));q->endChangeGesture();}};
-    set("category",float(p.category));set("patch",float(p.index));set("classic",float(p.classic));
+    set("category",float(p.category));set("patch",float(p.index));set("classic",float(p.classic));set("style",float(p.style));
     for(int i=0;i<6;++i) set(instinct::macroIds[i],p.m[i]);
     set("gain",p.gain);set("glide",p.glide);
 }
@@ -86,9 +87,9 @@ void InstinctProcessor::getStateInformation(MemoryBlock& dest) {
 void InstinctProcessor::setStateInformation(const void* data,int bytes) {
     if(auto xml=getXmlFromBinary(data,bytes)) if(xml->hasTagName(state.state.getType().toString())) {
         auto tree=ValueTree::fromXml(*xml);
-        if(!tree.getChildWithProperty("id","classic").isValid()) {
-            ValueTree classic("PARAM");classic.setProperty("id","classic",nullptr);classic.setProperty("value",0,nullptr);
-            tree.appendChild(classic,nullptr);
+        for(const char* id:{"classic","style"})if(!tree.getChildWithProperty("id",id).isValid()){
+            ValueTree param("PARAM");param.setProperty("id",id,nullptr);param.setProperty("value",0,nullptr);
+            tree.appendChild(param,nullptr);
         }
         state.replaceState(tree);
     }

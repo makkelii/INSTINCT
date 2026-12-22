@@ -61,17 +61,17 @@ int main(int argc,char** argv){
     std::cout<<tested<<" canvas sizes: artwork, hotspots, nose and labels PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
-    for(int c=0;c<5;++c)for(int p=0;p<23;++p){
-        auto patch=p<20?factory(c,p):factoryClassic(c,p-19);auto other=p<20?factory(c,p):factoryClassic(c,p-19);check(patch.m==other.m,"deterministic preset");
+    for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
+        auto patch=factorySlot(c,p);auto other=factorySlot(c,p);check(patch.m==other.m,"deterministic preset");
         std::array<bool,6> locked{true,false,true,false,false,true};
         auto generated=variation(patch,seed,locked,true);
-        check(generated.category==c&&(generated.classic!=patch.classic||generated.index!=patch.index),"generation category/index");
+        check(generated.category==c&&patchSlot(generated)!=patchSlot(patch),"generation category/index");
         for(int j=0;j<6;++j){
             check(generated.m[j]>=0&&generated.m[j]<=1,"macro bounds");
             if(locked[j]) check(generated.m[j]==patch.m[j],"macro lock");
         }
         auto varied=variation(patch,seed,locked,false);
-        check(varied.index==patch.index&&varied.classic==patch.classic,"variation keeps recipe");
+        check(patchSlot(varied)==patchSlot(patch),"variation keeps recipe");
         e.setPatch(patch);e.prepare(44100);e.noteOn(0,c==0?36:57,.85f);
         Stats s;for(int i=0;i<22050;++i)s.add(e.next());
         e.noteOff(0,c==0?36:57);
@@ -79,7 +79,7 @@ int main(int argc,char** argv){
         check(s.rms()>.001,"inaudible preset");
         minRms=std::min(minRms,s.rms());maxRms=std::max(maxRms,s.rms());peak=std::max(peak,s.peak);
     }
-    std::cout<<"115 factory presets: PASS; RMS "<<minRms<<" .. "<<maxRms<<"; peak "<<peak<<"\n";
+    std::cout<<"155 factory presets: PASS; RMS "<<minRms<<" .. "<<maxRms<<"; peak "<<peak<<"\n";
     for(int c=0;c<5;++c)for(int i=1;i<=3;++i){
         auto p=factoryClassic(c,i); e.setPatch(p);e.prepare(48000);
         for(int n:{0,3,7,10})e.noteOn(0,(c==0?36:60)+n,.8f);
@@ -88,6 +88,27 @@ int main(int argc,char** argv){
         check(s.rms()>.001,"classic inaudible");
         std::cout<<classicAt(c,i).name<<": RMS "<<s.rms()<<"; peak "<<s.peak<<"\n";
     }
+    for(int c=0;c<5;++c)for(int i=1;i<=stylesPerCategory;++i){
+        auto patch=factoryStyle(c,i);e.setPatch(patch);e.prepare(48000);
+        int root=c==0?40:60;e.noteOn(0,root,.85f);
+        if(c==2||c==3||c==4){e.noteOn(0,root+3,.83f);e.noteOn(0,root+7,.83f);}
+        Stats s;for(int j=0;j<48000;++j)s.add(e.next());
+        e.allOff(0);for(int j=0;j<12000;++j)s.add(e.next());
+        check(s.rms()>.001,"style inaudible");
+        std::cout<<categories[c]<<" / "<<styleAt(c,i).name<<": RMS "<<s.rms()<<"; peak "<<s.peak<<"\n";
+    }
+    // Approximate pitch of the plucked-string model after its excitation phase.
+    auto pluck=factoryStyle(0,1);pluck.m[Space]=0;pluck.m[Movement]=0;e.setPatch(pluck);e.prepare(48000);e.noteOn(0,40,.90f);
+    std::vector<float> audio(24000);for(int i=0;i<8000;++i)e.next();
+    for(auto& x:audio)x=e.next().l;
+    float hz=440.f*std::exp2((40.f-69.f)/12.f);
+    int expected=int(std::lround(48000/hz)),best=0;double bestCorr=-1;
+    for(int lag=expected-12;lag<=expected+12;++lag){
+        double x2=0,y2=0,xy=0;for(int i=0;i<12000;++i){double x=audio[i],y=audio[i+lag];x2+=x*x;y2+=y*y;xy+=x*y;}
+        double corr=xy/std::sqrt(std::max(1e-14,x2*y2));if(corr>bestCorr){bestCorr=corr;best=lag;}
+    }
+    check(bestCorr>.8&&std::abs(best-expected)<=6,"plucked-string pitch/correlation");
+    std::cout<<"String model pitch: "<<48000.f/best<<" Hz, expected "<<hz<<", corr "<<bestCorr<<"\n";
     for(double rate:{44100.,48000.,96000.}){
         auto p=factory(3,19);p.m.fill(1);p.gain=1;e.setPatch(p);e.prepare(rate);
         for(int i=0;i<32;++i)e.noteOn(i%2,36+i,.99f);
@@ -99,17 +120,17 @@ int main(int argc,char** argv){
         check(tail.rms()<.001,"release did not decay");
         std::cout<<"Stress "<<rate<<" Hz: PASS; peak "<<s.peak<<"; late tail "<<tail.rms()<<"\n";
     }
-    for(double rate:{44100.,48000.,96000.})for(int c=0;c<5;++c)for(int i=1;i<=3;++i){
-        auto patch=factoryClassic(c,i);patch.m.fill(1);patch.gain=1;
+    for(double rate:{44100.,48000.,96000.})for(int c=0;c<5;++c)for(int i=20;i<totalPerCategory;++i){
+        auto patch=factorySlot(c,i);patch.m.fill(1);patch.gain=1;
         e.setPatch(patch);e.prepare(rate);
         for(int n:{0,19,36,48,60,72,84,96,108,127})e.noteOn(0,n,1);
         Stats stress;for(int j=0;j<int(rate*.15);++j)stress.add(e.next());
         e.allOff(0,true);
         for(int j=0;j<int(rate*.05);++j)stress.add(e.next());
     }
-    std::cout<<"Classic high/low MIDI and maximum-macro stress: PASS\n";
-    for(int c=0;c<5;++c)for(int i=0;i<23;++i){
-        auto original=i<20?factory(c,i):factoryClassic(c,i-19);
+    std::cout<<"Classic & Style high/low MIDI and maximum-macro stress: PASS\n";
+    for(int c=0;c<5;++c)for(int i=0;i<totalPerCategory;++i){
+        auto original=factorySlot(c,i);
         for(int g=0;g<4;++g)for(float val:{0.f,.25f,.5f,.75f,1.f}){
             auto p=setSoundMacro(original,g,val);
             check(p.m[macroPrimary[g]]==val,"performance macro value");
@@ -124,7 +145,7 @@ int main(int argc,char** argv){
             for(int j=0;j<6;++j)if(l[j])check(p.m[j]==original.m[j],"group lock failed");
         }
     }
-    std::cout<<"Four performance macros: 2300 mappings + 460 group lock tests PASS\n";
+    std::cout<<"Four performance macros: 3100 mappings + 620 group lock tests PASS\n";
     double generatedMin=1,generatedMax=0;float generatedPeak=0;
     for(int c=0;c<5;++c){
         auto p=factoryClassic(c,1);std::array<bool,6> locks{};

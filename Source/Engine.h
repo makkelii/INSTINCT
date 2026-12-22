@@ -19,12 +19,17 @@ struct Patch {
     int category=2, index=0;
     std::array<float,6> m{.65f,.4f,.3f,.2f,.25f,.5f};
     float gain=.72f, glide=.0f;
-    int classic=0; // 0 = original bank; 1..3 = hand-designed classic recipes
+    int classic=0; // original bank or legacy Classics
+    int style=0;   // separate bank; preserves legacy host parameter ranges
 };
 struct Recipe {
     float wave, second, blend, detune, attack, decay, sustain, release, cutoff, fm, sub;
     float resonance=0, filterEnv=0, pitchDrop=0, pmDepth=0, pmRatio=2, pmDecay=.3f, octaveBlend=0, octaveRatio=2, vibrato=0, waveFlex=1;
     bool resetPhase=false;
+    // New models default off: old sound recipes keep their original timbre.
+    int model=0; // 0 wavetable/PM, 1 plucked string, 2 modal percussion, 3 drawbar
+    float stringDecay=1.5f,stringDamp=.4f,pick=.3f,bodyMix=.14f;
+    float air=0,formant=0,formantMix=0,driveBoost=0,modelGain=1;
 };
 // Original recreations of familiar synthesis techniques; no recordings or samples.
 struct Classic {
@@ -66,7 +71,91 @@ inline Patch factoryClassic(int c,int i) {
     Patch p; p.category=std::clamp(c,0,4);p.classic=std::clamp(i,1,3);
     const auto& preset=classicAt(p.category,p.classic);p.m=preset.macros;p.glide=preset.glide;return p;
 }
+// Distinct sound families. These are synthesized from scratch, not sample libraries.
+inline constexpr Recipe synth(float wave,float second,float blend,float detune,float attack,float decay,
+                              float sustain,float release,float cutoff,float resonance=0,float env=0,float sub=0) {
+    Recipe r{wave,second,blend,detune,attack,decay,sustain,release,cutoff,0,sub};
+    r.resonance=resonance;r.filterEnv=env;return r;
+}
+inline constexpr Recipe stringSound(float decay,float damper,float pick,float attack,float release,float cutoff,float gain,float body=.13f) {
+    auto r=synth(.24f,.2f,0,0,attack,decay,.9f,release,cutoff);
+    r.model=1;r.stringDecay=decay;r.stringDamp=damper;r.pick=pick;r.bodyMix=body;r.modelGain=gain;r.resetPhase=true;r.waveFlex=.25f;return r;
+}
+inline constexpr Recipe modalSound(float decay,float bright,float cutoff,float pmRatio,float pmDepth,float gain,float release=.25f) {
+    auto r=synth(0,.1f,0,0,.003f,decay,.02f,release,cutoff);
+    r.model=2;r.pick=bright;r.pmRatio=pmRatio;r.pmDepth=pmDepth;r.pmDecay=decay*.45f;r.modelGain=gain;r.resetPhase=true;r.waveFlex=0;return r;
+}
+inline constexpr Recipe organSound(float bright,float cutoff,float detune,float gain) {
+    auto r=synth(0,0,.18f,detune,.006f,.13f,.95f,.065f,cutoff);
+    r.model=3;r.pick=bright;r.modelGain=gain;r.waveFlex=0;r.resetPhase=true;return r;
+}
+inline constexpr Recipe driven(Recipe r,float d,float gain=1) {r.driveBoost=d;r.modelGain=gain;return r;}
+inline constexpr Recipe pmSound(Recipe r,float depth,float ratio,float time) {r.pmDepth=depth;r.pmRatio=ratio;r.pmDecay=time;return r;}
+inline constexpr Recipe airy(Recipe r,float noise,float formant=0,float formMix=0) {r.air=noise;r.formant=formant;r.formantMix=formMix;return r;}
+inline constexpr Recipe dropping(Recipe r,float semitones) {r.pitchDrop=semitones;r.resetPhase=true;r.waveFlex=0;return r;}
+inline constexpr Recipe octave(Recipe r,float blend,float ratio) {r.octaveBlend=blend;r.octaveRatio=ratio;return r;}
+inline constexpr Recipe vibrato(Recipe r,float depth) {r.vibrato=depth;return r;}
+inline constexpr int stylesPerCategory=8, totalPerCategory=31;
+inline constexpr Classic styles[5][stylesPerCategory]={
+ {
+  {"Fingerstyle Bass","Round picked string, mellow electric-bass body",stringSound(3.2f,.66f,.12f,.004f,.18f,2900,1.35f),{.70f,.42f,.04f,.07f,.04f,.53f},0},
+  {"Picked Electric","Bright pick attack and sustained electric bass",stringSound(2.5f,.26f,.58f,.003f,.14f,5200,1.45f),{.54f,.65f,.06f,.12f,.05f,.75f},0},
+  {"Palm Muted","Short, damped bass-guitar notes",stringSound(.48f,.80f,.30f,.003f,.06f,2200,1.55f,.08f),{.66f,.45f,.04f,.08f,.03f,.87f},0},
+  {"Upright Wood","Soft acoustic double-bass inspired plucked string",stringSound(2.1f,.86f,.13f,.012f,.28f,1600,1.5f,.22f),{.75f,.30f,.04f,.05f,.10f,.40f},0},
+  {"Pure Sub","Deep clean sine bottom with long sustain",dropping(synth(0,0,0,0,.009f,1.1f,.88f,.18f,2200),4),{.50f,.44f,0,0,0,.35f},.10f},
+  {"Crunch 808","Long distorted trap bass with pitch impact",driven(dropping(synth(0,0,0,0,.003f,1.8f,.28f,.22f,3700),28),5.2f,2.15f),{.32f,.74f,.06f,.82f,0,.70f},.19f},
+  {"Reese Engine","Beating, wide distorted saw bass",driven(synth(.67f,.67f,.72f,31,.009f,.35f,.86f,.18f,1450,.24f,1.3f,.23f),2.3f,1.50f),{.45f,.65f,.72f,.55f,.09f,.48f},.08f},
+  {"FM Growl","Harmonic FM bass with movement and edge",driven(pmSound(synth(0,.28f,.22f,3,.005f,.34f,.78f,.15f,3400,.32f,1.8f,.19f),.28f,2.01f,1.8f),1.5f,1.42f),{.38f,.64f,.60f,.70f,.10f,.64f},.09f}
+ },
+ {
+  {"Silk Mono","Smooth single-voice analog-like lead",vibrato(synth(.30f,.08f,.18f,2,.014f,.28f,.87f,.18f,4100,.12f,.5f),.23f),{.63f,.50f,.33f,.08f,.21f,.45f},.19f},
+  {"Air Flute","Breathy, focused flute-inspired lead",airy(vibrato(synth(0,.10f,.10f,1,.065f,.28f,.86f,.30f,4600),.38f),.16f,1700,.10f),{.35f,.63f,.55f,.17f,.43f,.27f},.08f},
+  {"Laser Pulse","Focused bright pulse lead with filter sweep",driven(synth(1,1,.18f,5,.004f,.19f,.80f,.12f,2100,.56f,2.1f),.7f,1.05f),{.35f,.75f,.24f,.38f,.15f,.78f},.07f},
+  {"Festival Saw","Huge festival-style detuned saw",octave(synth(.67f,.67f,.75f,28,.012f,.35f,.84f,.30f,7200,.10f,.35f),.23f,2),{.30f,.80f,.63f,.12f,.38f,.50f},.04f},
+  {"Radio Voice","Vowel-like resonant synth lead",airy(pmSound(synth(.67f,1,.24f,4,.012f,.24f,.78f,.19f,5500,.12f,.3f),.11f,2,.9f),.025f,760,.68f),{.45f,.56f,.40f,.35f,.19f,.53f},.10f},
+  {"Digital Bite","Bright digital FM lead with metallic edge",pmSound(synth(.02f,.25f,.18f,8,.004f,.30f,.75f,.25f,8500),.22f,3.01f,.75f),{.28f,.77f,.40f,.59f,.24f,.66f},.06f},
+  {"Hollow Reed","Nasal, expressive square and triangle lead",vibrato(synth(1,.32f,.36f,2,.040f,.24f,.82f,.24f,3300,.25f,.6f),.32f),{.53f,.52f,.45f,.16f,.31f,.33f},.12f},
+  {"Retro Octave","Octave-stacked synth lead",octave(synth(.67f,.32f,.30f,8,.009f,.24f,.81f,.23f,4300,.16f,.75f),.26f,.5f),{.58f,.61f,.38f,.18f,.28f,.58f},.05f}
+ },
+ {
+  {"Tine Electric","Velocity-driven electric-piano tine",pmSound(synth(0,.06f,.06f,3,.004f,1.20f,.22f,.30f,6700),.23f,3.01f,.29f),{.48f,.60f,.17f,.48f,.30f,.42f},0},
+  {"Reed Electric","Warm, gritty electric-piano reed",driven(pmSound(synth(.23f,.14f,.10f,3,.005f,.85f,.25f,.28f,3500),.12f,2,.22f),.85f,1.12f),{.67f,.44f,.13f,.32f,.27f,.46f},0},
+  {"Tonewheel","Harmonic drawbar-inspired organ",organSound(.41f,6100,6,1.03f),{.45f,.56f,.38f,.13f,.22f,.40f},0},
+  {"Church Pipes","Bright sustained pipe-organ blend",organSound(.79f,9500,1,.95f),{.28f,.76f,.07f,.09f,.47f,.25f},0},
+  {"Clavi Funk","Tight picked, string-like clavinet",stringSound(.68f,.20f,.70f,.003f,.08f,6700,1.55f,.02f),{.43f,.72f,.06f,.20f,.08f,.80f},0},
+  {"Honky Tines","Bouncy detuned struck keys",pmSound(synth(.25f,.1f,.43f,13,.004f,.67f,.16f,.23f,4800),.12f,2.02f,.22f),{.60f,.52f,.42f,.28f,.20f,.56f},0},
+  {"Toy Piano","Small struck inharmonic metal tines",modalSound(.72f,.65f,7900,2.7f,.10f,1.05f,.28f),{.43f,.66f,.09f,.20f,.28f,.62f},0},
+  {"Dream Keys","Gentle wide keys with glassy sustain",pmSound(synth(.08f,.33f,.35f,8,.025f,1.2f,.48f,.75f,5700),.11f,2.01f,.85f),{.55f,.51f,.46f,.23f,.62f,.24f},0}
+ },
+ {
+  {"Analog Blanket","Slow warm enveloping analog pad",synth(.45f,.67f,.49f,20,.62f,1.5f,.83f,1.8f,1350,.10f,.4f,.12f),{.76f,.32f,.53f,.06f,.61f,.10f},0},
+  {"Glass Aurora","Shimmering digital phase-modulated pad",pmSound(synth(0,.28f,.46f,12,.37f,1.8f,.86f,2.0f,8500),.14f,3.01f,2.5f),{.30f,.76f,.50f,.42f,.79f,.14f},0},
+  {"Choir Mist","Soft vowel-colored choral-like texture",airy(synth(.32f,.67f,.37f,10,.60f,1.5f,.91f,2.2f,4300),.055f,610,.65f),{.56f,.47f,.45f,.14f,.75f,.10f},0},
+  {"Dark Drone","Dark, weighty two-octave atmospheric pad",octave(synth(.67f,.32f,.42f,14,.86f,1.6f,.87f,2.0f,640,.22f,.15f,.17f),.24f,.5f),{.76f,.28f,.47f,.23f,.69f,.08f},0},
+  {"Cinematic Strings","Layered detuned saw ensemble",octave(synth(.67f,.67f,.65f,18,.24f,1.0f,.88f,1.65f,3800,.05f,.32f),.21f,2),{.53f,.61f,.65f,.05f,.68f,.24f},0},
+  {"Air Bed","Soft flute-like cloud with audible breath",airy(synth(.08f,.13f,.25f,7,.80f,1.4f,.85f,2.4f,8500),.22f,1700,.18f),{.33f,.70f,.50f,.23f,.80f,.08f},0},
+  {"Dusty VHS","Warm uneven triangle and saw pad",driven(synth(.32f,.67f,.42f,15,.20f,1.5f,.72f,1.20f,2200,.15f,.35f),.4f,1.05f),{.72f,.40f,.82f,.43f,.54f,.24f},0},
+  {"Horizon Brass","Slow-opening bright synth brass pad",synth(.67f,1,.37f,10,.38f,.92f,.85f,1.2f,920,.22f,1.6f,.06f),{.55f,.70f,.33f,.11f,.55f,.28f},0}
+ },
+ {
+  {"Nylon String","Rounded finger-plucked nylon-like string",stringSound(1.38f,.64f,.17f,.003f,.42f,6100,1.35f,.04f),{.62f,.52f,.07f,.07f,.32f,.59f},0},
+  {"Steel Pluck","Bright ringing pick with metallic string body",stringSound(1.72f,.27f,.65f,.003f,.48f,8400,1.25f,.04f),{.36f,.72f,.11f,.19f,.39f,.66f},0},
+  {"Kalimba","Short metallic thumb-piano-like strike",modalSound(.52f,.39f,7000,2.76f,.055f,1.16f,.25f),{.55f,.56f,.07f,.19f,.29f,.67f},0},
+  {"Marimba","Woody pitched mallet with soft overtones",modalSound(.25f,.15f,3900,3.98f,.07f,1.28f,.20f),{.68f,.42f,.05f,.10f,.23f,.65f},0},
+  {"Crystal Bell","Long ringing inharmonic bell",modalSound(1.70f,.88f,9500,2.71f,.20f,.86f,.85f),{.24f,.77f,.11f,.43f,.61f,.40f},0},
+  {"Harp Drop","Gentle acoustic-like ringing string",stringSound(2.25f,.45f,.14f,.004f,.75f,6600,1.19f,.08f),{.54f,.59f,.13f,.05f,.61f,.44f},0},
+  {"Neon Stab","Sharp resonant synth-pluck chords",synth(.67f,.67f,.46f,16,.003f,.16f,.03f,.20f,540,.62f,4.4f),{.34f,.75f,.31f,.22f,.32f,.84f},0},
+  {"Bubble Pop","Rounded liquid FM pluck",pmSound(synth(0,.32f,.16f,3,.003f,.22f,.04f,.30f,3900,.20f,.8f),.18f,2.01f,.16f),{.56f,.54f,.25f,.41f,.42f,.71f},0}
+ }
+};
+inline const Classic& styleAt(int c,int i) {return styles[std::clamp(c,0,4)][std::clamp(i-1,0,stylesPerCategory-1)];}
+inline Patch factoryStyle(int category,int index) {
+    Patch p;p.category=std::clamp(category,0,4);p.style=std::clamp(index,1,stylesPerCategory);
+    const auto& preset=styleAt(p.category,p.style);p.m=preset.macros;p.glide=preset.glide;return p;
+}
+inline int patchSlot(const Patch& p){return p.style?23+p.style-1:p.classic?19+p.classic:p.index;}
 inline Recipe recipe(const Patch& p) {
+    if(p.style) return styleAt(p.category,p.style).r;
     if(p.classic) return classicAt(p.category,p.classic).r;
     constexpr Recipe bases[]{
         {.22f,.90f,.20f,3,.006f,.24f,.77f,.12f,1000,.025f,.48f},
@@ -91,6 +180,10 @@ inline Patch factory(int category,int index) {
     for(int i=0;i<6;++i) p.m[i]=clip(base[p.category][i]+(rand01(s)-.5f)*.38f,.04f,.94f);
     p.glide=p.category==0?.08f:p.category==1?.11f:0.f;
     return p;
+}
+inline Patch factorySlot(int category,int slot){
+    slot=std::clamp(slot,0,totalPerCategory-1);
+    return slot<20?factory(category,slot):slot<23?factoryClassic(category,slot-19):factoryStyle(category,slot-22);
 }
 // Four performance macros, mapped to the original six automatable parameters.
 enum SoundMacro { Tone, Motion, Shape, Room, SoundMacroCount };
@@ -119,19 +212,14 @@ inline std::array<bool,6> expandLocks(const std::array<bool,4>& l) {
 inline Patch variation(Patch p,uint32_t& seed,const std::array<bool,6>& locked,bool fresh) {
     auto n=p;
     if(fresh) {
-        // Bias toward the independently designed Classics instead of unrestricted noise.
-        if(rand01(seed)<.48f){
-            int i=1+int(rand01(seed)*3);
-            if(i==p.classic)i=i%3+1;
-            n=factoryClassic(p.category,i);
-        } else {
-            int i=int(rand01(seed)*20);
-            if(!p.classic&&i==p.index)i=(i+1)%20;
-            n=factory(p.category,i);
-        }
+        // Favour independent style designs: fresh sounds change actual synthesis families.
+        float choice=rand01(seed);
+        int slot=choice<.68f?23+int(rand01(seed)*stylesPerCategory):choice<.87f?20+int(rand01(seed)*3):int(rand01(seed)*20);
+        if(slot==patchSlot(p))slot=slot>=23?23+(slot-23+1)%stylesPerCategory:slot>=20?20+(slot-20+1)%3:(slot+1)%20;
+        n=factorySlot(p.category,slot);
     }
     n.gain=p.gain; if(!fresh)n.glide=p.glide;
-    const auto anchor=n.classic?factoryClassic(n.category,n.classic):factory(n.category,n.index);
+    const auto anchor=factorySlot(n.category,patchSlot(n));
     for(int g=0;g<4;++g){
         int i=macroPrimary[g];float base=anchor.m[i],cur=n.m[i];
         // An anchored excursion prevents repeatedly generated variations drifting to extremes.
@@ -185,6 +273,8 @@ class Engine {
         float velocity=0,env=0,freq=440,target=440,phase=0,left=0,right=0,mod=0,sub=0,lfo=0;
         float filterL=0,filterR=0,filter2L=0,filter2R=0,rel=0,lastL=0,lastR=0;
         float octave=0, time=0, ic1L=0,ic2L=0,ic1R=0,ic2R=0;
+        size_t stringPos=0,stringAge=0;
+        float stringPrevious=0,form1a=0,form1b=0,form2a=0,form2b=0,body=0;
         Recipe sound{}; int category=2;
     };
     struct Delay {
@@ -198,6 +288,7 @@ class Engine {
     };
     Tables tables;
     std::array<Voice,16> voices{};
+    std::vector<float> strings; size_t stringStride=0;
     std::array<bool,16> pedal{};
     std::array<float,16> bend{};
     std::array<float,16> lastFreq{};
@@ -215,6 +306,7 @@ class Engine {
 public:
     void prepare(double rate) {
         sr=float(std::clamp(rate,8000.,384000.)); smoothing=1-std::exp(-1/(.025f*sr));
+        stringStride=size_t(sr/5.f)+8;strings.assign(stringStride*voices.size(),0);
         dl.init(size_t(sr*1.6f)+8); dr.init(size_t(sr*1.6f)+8);
         cl.init(size_t(sr*.05f)+8);cr.init(size_t(sr*.05f)+8);
         constexpr float times[]{.0297f,.0371f,.0411f,.0533f};
@@ -223,7 +315,7 @@ public:
         smooth=target; currentRecipe=recipe(target);
     }
     void setPatch(Patch p) {
-        if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic) currentRecipe=recipe(p);
+        if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic || p.style!=target.style) currentRecipe=recipe(p);
         target=p;
     }
     void setTempo(double bpm) { tempo=float(std::clamp(bpm,45.,240.)); }
@@ -292,10 +384,58 @@ public:
             float l=tables.read(v.left+phaseMod,r.second,level),rr=tables.read(v.right+phaseMod,r.second,level);
             float sub=std::sin(v.sub*2*pi)*r.sub;
             float oct=std::sin(v.octave*2*pi)*r.octaveBlend;
+            // The string is a fractional-delay feedback model with a shaped pluck excitation.
+            if(r.model==1 && stringStride>4) {
+                size_t base=size_t(&v-voices.data())*stringStride;
+                float damp=clip(r.stringDamp*mix(1.05f,.55f,bright),.03f,.95f);
+                float delay=clip(sr/f-damp,2.f,float(stringStride-3));
+                float read=float(v.stringPos)-delay;if(read<0)read+=float(stringStride);
+                size_t ri=size_t(read);
+                bool filled=v.stringAge>=size_t(std::ceil(delay))+1;
+                float noise=(rand01(rng)*2-1);
+                // An initial period combines harmonics and pick noise, then recirculates and decays.
+                float exc=.50f*std::sin(v.phase*2*pi)+.34f*tables.read(v.phase,.67f,level)+noise*(.05f+r.pick*.27f);
+                float y=filled?mix(strings[base+ri],strings[base+(ri+1)%stringStride],read-float(ri)):exc;
+                float filtered=mix(y,v.stringPrevious,damp);v.stringPrevious=y;
+                float stringDecay=r.stringDecay*mix(1.50f,.65f,punch);
+                float fb=std::exp(-2.5f/(std::max(5.f,f)*std::max(.08f,stringDecay)));
+                strings[base+v.stringPos]=filled?filtered*fb:exc;
+                v.stringPos=(v.stringPos+1)%stringStride;v.stringAge=std::min(v.stringAge+1,stringStride);
+                float body=std::sin(v.phase*2*pi)*std::exp(-v.time/std::max(.08f,stringDecay*.4f));
+                c=mix(y,body,r.bodyMix)*1.12f;
+                l=rr=c;sub=oct=0;
+            } else if(r.model==2) {
+                // Inharmonic modal/struck instrument: partials die at different rates.
+                float baseTone=std::sin(v.phase*2*pi), metal=std::sin(v.mod*2*pi)*clip((sr*.43f-f*r.pmRatio)/(sr*.08f));
+                float upper=2*f<sr*.43f?std::sin(v.phase*4*pi):0.f;
+                float third=3*f<sr*.43f?std::sin(v.phase*6*pi):0.f;
+                float decay=std::max(.035f,r.decay);
+                float hit=std::exp(-v.time/(decay*.25f));
+                c=.66f*baseTone+(.18f+.36f*r.pick)*metal*std::exp(-v.time/(decay*.63f))
+                    +upper*.20f*hit+third*.10f*r.pick*hit;
+                l=rr=c;sub=oct=0;
+            } else if(r.model==3) {
+                // Drawbar harmonics band-limited individually.
+                auto partial=[&](int h,float gain){return f*h<sr*.43f?std::sin(v.phase*2*pi*h)*gain:0.f;};
+                c=partial(1,.56f)+partial(2,.27f)+partial(3,.23f*r.pick)+partial(4,.25f*r.pick)
+                    +partial(6,.13f*r.pick)+partial(8,.09f*r.pick);
+                l=rr=c;sub=oct=0;
+            }
             advance(v.phase,f/sr);advance(v.left,fL/sr);advance(v.right,fR/sr);advance(v.mod,std::min(r.pmRatio*f/sr,.48f));advance(v.sub,f*.5f/sr);advance(v.octave,std::min(r.octaveRatio*f/sr,.48f));
-            float noise=(rand01(rng)*2-1)*tex*tex*.032f;
+            float noise=(rand01(rng)*2-1)*(tex*tex*.032f+r.air*mix(.5f,1.3f,tex));
             float xL=c*(1-r.blend)+l*r.blend+sub+noise+oct;
             float xR=c*(1-r.blend)+rr*r.blend+sub+noise+oct;
+            if(r.formant>0) {
+                // Two damped band-pass resonances supply vowel/reed-like color.
+                auto band=[&](float x,float hz,float& s1,float& s2){
+                    float t=std::tan(pi*clip(hz,100.f,sr*.37f)/sr),q=.38f;
+                    float a=1/(1+t*(t+q)),b=t*a,d=t*b;
+                    float v3=x-s2,v1=a*s1+b*v3,v2=s2+b*s1+d*v3;s1=2*v1-s1;s2=2*v2-s2;return v1*q;
+                };
+                float center=r.formant*mix(.75f,1.35f,bright),input=(xL+xR)*.5f;
+                float vocal=band(input,center,v.form1a,v.form1b)+.7f*band(input,center*2.35f,v.form2a,v.form2b);
+                xL=mix(xL,vocal*1.8f,r.formantMix);xR=mix(xR,vocal*1.8f,r.formantMix);
+            }
             float cutoff=clip(r.cutoff*std::exp2((bright-.5f)*4.4f-(warm-.5f)*1.4f+v.env*punch*.9f+lfo*motion*.34f+r.filterEnv*std::exp(-v.time/std::max(.03f,d)))*std::sqrt(f/220.f),60.f,sr*.40f);
             float k=1-std::exp(-2*pi*cutoff/sr);
             if(r.resonance>0) {
@@ -311,11 +451,13 @@ public:
                 v.filterL+=k*(xL-v.filterL);v.filterR+=k*(xR-v.filterR);
                 v.filter2L+=k*(v.filterL-v.filter2L);v.filter2R+=k*(v.filterR-v.filter2R);
             }
-            float drive=1+warm*.8f+tex*1.3f;
+            float baseDrive=1+warm*.8f+tex*1.3f;
+            float drive=baseDrive+r.driveBoost*mix(.65f,1.5f,tex);
             constexpr float categoryGain[]{1.25f,1.3f,1.05f,1.f,1.65f};
-            float amp=v.env*v.velocity*.29f*categoryGain[v.category];
-            v.lastL=std::tanh(v.filter2L*drive)/drive*amp;
-            v.lastR=std::tanh(v.filter2R*drive)/drive*amp;
+            float amp=v.env*v.velocity*.29f*categoryGain[v.category]*r.modelGain;
+            float compensation=r.driveBoost>0?std::sqrt(baseDrive*drive):drive;
+            v.lastL=std::tanh(v.filter2L*drive)/compensation*amp;
+            v.lastR=std::tanh(v.filter2R*drive)/compensation*amp;
             o.l+=v.lastL;o.r+=v.lastR;
             voiceCount+=v.env;
         }

@@ -83,11 +83,11 @@ InstinctEditor::InstinctEditor(InstinctProcessor& p):AudioProcessorEditor(p),pro
     seed=uint32_t(Random::getSystemRandom().nextInt())|1u;
     for(int i=0;i<5;++i){
         auto& b=cats[size_t(i)];b.setButtonText(instinct::categories[size_t(i)]);addAndMakeVisible(b);
-        b.onClick=[this,i]{if(proc.getPatch().category!=i){auto n=instinct::factoryClassic(i,1);n.gain=proc.getPatch().gain;commit(n);}};
+        b.onClick=[this,i]{if(proc.getPatch().category!=i){auto n=instinct::factoryStyle(i,1);n.gain=proc.getPatch().gain;commit(n);}};
     }
     addAndMakeVisible(patches);patches.onChange=[this]{
-        int i=patches.getSelectedId()-1;if(i<0||i>22)return;
-        auto n=i<20?instinct::factory(proc.getPatch().category,i):instinct::factoryClassic(proc.getPatch().category,i-19);
+        int i=patches.getSelectedId()-1;if(i<0||i>=instinct::totalPerCategory)return;
+        auto n=instinct::factorySlot(proc.getPatch().category,i);
         n.gain=proc.getPatch().gain;commit(n);
     };
     static const char* descriptions[]={"Drag the left eye: darker and warmer to brighter and clearer","Drag the right eye: still to animated","Drag the collar buckle: gentle to punchy","Drag the collar tag: dry to spacious"};
@@ -147,22 +147,28 @@ void InstinctEditor::randomise(bool fresh){
     commit(instinct::variation(proc.getPatch(),seed,instinct::expandLocks(locks),fresh));
 }
 void InstinctEditor::browse(int d){
-    auto p=proc.getPatch();int idx=p.classic?19+p.classic:p.index;
-    idx=(idx+d+23)%23;auto n=idx<20?instinct::factory(p.category,idx):instinct::factoryClassic(p.category,idx-19);
+    auto p=proc.getPatch();int slot=instinct::patchSlot(p);
+    // Browser order matches the menu: Styles, Classics, Originals.
+    int order=slot>=23?slot-23:slot>=20?instinct::stylesPerCategory+slot-20:instinct::stylesPerCategory+3+slot;
+    order=(order+d+instinct::totalPerCategory)%instinct::totalPerCategory;
+    int idx=order<instinct::stylesPerCategory?23+order:order<instinct::stylesPerCategory+3?20+order-instinct::stylesPerCategory:order-instinct::stylesPerCategory-3;
+    auto n=instinct::factorySlot(p.category,idx);
     n.gain=p.gain;commit(n);
 }
 void InstinctEditor::refresh(){
-    auto p=proc.getPatch();const int item=p.classic?20+p.classic:p.index+1;
+    auto p=proc.getPatch();const int item=instinct::patchSlot(p)+1;
     if(shownCat!=p.category){
         shownCat=p.category;shownPatch=-1;
         for(int i=0;i<5;++i)cats[size_t(i)].setToggleState(i==shownCat,dontSendNotification);
-        patches.clear(dontSendNotification);patches.addSectionHeading("Classics");
+        patches.clear(dontSendNotification);patches.addSectionHeading("Styles");
+        for(int i=1;i<=instinct::stylesPerCategory;++i)patches.addItem(instinct::styleAt(shownCat,i).name,23+i);
+        patches.addSectionHeading("Classics");
         for(int i=1;i<=3;++i)patches.addItem(instinct::classicAt(shownCat,i).name,20+i);
         patches.addSectionHeading("Originals");
         for(int i=0;i<20;++i)patches.addItem(InstinctProcessor::patchName(shownCat,i),i+1);
     }
     if(shownPatch!=item){shownPatch=item;patches.setSelectedId(item,dontSendNotification);
-        patches.setTooltip(p.classic?String(instinct::classicAt(p.category,p.classic).description):"Choose a sound");}
+        patches.setTooltip(p.style?String(instinct::styleAt(p.category,p.style).description):p.classic?String(instinct::classicAt(p.category,p.classic).description):"Choose a sound");}
     for(int i=0;i<4;++i){
         if(!dragging[i])knobs[i].setValue(p.m[instinct::macroPrimary[i]],dontSendNotification);
         labels[i].setText(String(instinct::soundMacroNames[i])+"  "+String(roundToInt(knobs[i].getValue()*100))+"%"+(locks[i]?"  *":""),dontSendNotification);

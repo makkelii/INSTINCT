@@ -1,7 +1,22 @@
-# INSTINCT v0.4.0 — Seppo / interactive artwork
+# INSTINCT v0.5.0 — Sound families
 
 Ensimmäinen alkuperäinen, offline-toimiva syntetisaattoriprojekti Windows x64:lle ja FL Studiolle.
 C++20 · JUCE 8.0.6 · VST3 · Standalone · CMake.
+
+**v0.5.0:** 40 uutta erikseen suunniteltua Styles-pankin presettiä eli kahdeksan uutta jokaiseen kategoriaan. Yhteensä 155 soundia (31/kategoria). Uusi `style`-parametri on erillinen pankkivalinta, joten vanhat Original- ja Classic-parametrialueet eivät muutu. Vanhat tilat ilman style-parametria palautetaan style=0. Neljän makron ja Sepon interaktiivinen käyttöliittymä säilyvät.
+
+| Bass | Lead | Keys | Pad | Pluck |
+|---|---|---|---|---|
+| Fingerstyle Bass | Silk Mono | Tine Electric | Analog Blanket | Nylon String |
+| Picked Electric | Air Flute | Reed Electric | Glass Aurora | Steel Pluck |
+| Palm Muted | Laser Pulse | Tonewheel | Choir Mist | Kalimba |
+| Upright Wood | Festival Saw | Church Pipes | Dark Drone | Marimba |
+| Pure Sub | Radio Voice | Clavi Funk | Cinematic Strings | Crystal Bell |
+| Crunch 808 | Digital Bite | Honky Tines | Air Bed | Harp Drop |
+| Reese Engine | Hollow Reed | Toy Piano | Dusty VHS | Neon Stab |
+| FM Growl | Retro Octave | Dream Keys | Horizon Brass | Bubble Pop |
+
+Uusia DSP-malleja ovat murto-osan viiveeseen perustuva näppäillyn kielen takaisinkytkentämalli, mallinnettu mallet/iskusoitin, drawbar-harmoniset, kaksi formanttiresonanssia, hengityskohina ja vahvempi särö. Ne ovat alkuperäisiä synteettisiä tulkintoja, eivät oikeiden soittimien äänitteitä tai täsmällisiä emulaatioita. Generate suosii uusia soundiperheitä (68 % Styles, noin 19 % Classics, loput Originals); Variation säilyttää perheen. String-puskurit allokoidaan prepare-vaiheessa, ei nuottitapahtumissa.
 
 **v0.4.0:** neljä makroa suoraan Sepon kuvassa: Tone ja Motion silmissä, Shape kaulapannan soljessa ja Space pannan riipuksessa. Nenä on toinen Generate-painike; Seppo räpäyttää silmiään uuden soundin generoinnin merkiksi. Yhtenäinen paperitausta, kompakti yläpalkki ja koko leveydellä näkyvä koskettimisto. Edellinen DSP-moottori, 115 presettiä ja kaikki VST3-parametrit säilyvät.
 
@@ -41,7 +56,7 @@ Uuden version lataus: Actions → Windows VST3 → uusin onnistunut ajo → Arti
    Järjestelmä voi pyytää järjestelmänvalvojan oikeutta.
 6. FL Studio: **Options → Manage plugins → Find installed plugins**. Etsi INSTINCT, merkitse suosikiksi ja avaa instrumenttina Channel Rackiin.
 
-Workflow on repositoriossa; v0.4:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
+Workflow on repositoriossa; v0.5:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
 
 ## 2. Kääntäminen omalla Windows-koneella
 
@@ -66,7 +81,7 @@ Tulokset:
 
 ## 3. Soittaminen ja soundien luominen
 
-Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategorian 20 alkuperäistä ja kolme klassikkolähtösoundia. Käytä MIDI:tä, DAW:n piano rollia tai käyttöliittymän koskettimistoa.
+Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategorian 20 alkuperäistä, kolme klassikkosoundia ja kahdeksan uutta Styles-soundia. Käytä MIDI:tä, DAW:n piano rollia tai käyttöliittymän koskettimistoa.
 
 | Säädin | Toteutus |
 |---|---|
@@ -79,7 +94,7 @@ Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategoria
 - **Generate** tai Sepon nenän klikkaus valitsee eri reseptin nykyisestä kategoriasta. Klassikot saavat suuremman painoarvon. **Variation** pitää reseptin samana ja muuntelee sen neljää musiikillista makroa reseptikohtaisissa rajoissa. Toistuva arpominen ei aja arvoja järjestelmällisesti ääripäihin.
 - **Locks** avaa neljän makron lukitusvalikon; lukitus säilyttää makron ohjaamien raakaparametrien arvot. Reseptin vaihto voi silti vaikuttaa soundin luonteeseen.
 - **Undo** palauttaa viimeksi tehdyn preset-, generaattori- tai makromuutoksen (64 askelta editorin ollessa auki).
-- Kaikki 11 vanhaa host-parametria säilyvät. Output ja Glide ovat edelleen DAW:n automaatioparametreina, vaikka niitä ei näytetä editorissa. Tone ja Motion ovat suhteellisia makroja: myös aiemmat manuaaliset asetukset säilyvät. Projektitallennuksen yhteensopivuus oikeissa FL-projekteissa on vielä varmistettava.
+- Kaikki 11 vanhaa host-parametria säilyvät; Style preset on 12. parametri. Output ja Glide ovat edelleen DAW:n automaatioparametreina, vaikka niitä ei näytetä editorissa. Tone ja Motion ovat suhteellisia makroja: myös aiemmat manuaaliset asetukset säilyvät. Projektitallennuksen yhteensopivuus oikeissa FL-projekteissa on vielä varmistettava.
 - Muutetut presetit eivät vielä muodosta erillistä käyttäjäpreset-pankkia. Lukot ja undo-historia eivät tallennu projektiin.
 
 100 alkuperäistä tehdaslähtösoundia (5 × 20) on luotu viidestä suunnitellusta reseptiperheestä deterministisillä variaatioilla; ne eivät ole 100 erikseen korvakuulolla viimeisteltyä preset-tiedostoa. Lisäksi 15 klassikkosoundia on määritelty erillisin DSP-reseptein. Generaattori on sääntöpohjainen, ei neuroverkko, eikä vaadi verkkoyhteyttä.
@@ -109,7 +124,7 @@ MIDI / piano roll         APVTS: host automation + state
 
 | Tiedosto | Vastuu |
 |---|---|
-| Source/Engine.h | JUCE-riippumaton DSP, 115 reseptiä ja Generaattori |
+| Source/Engine.h | JUCE-riippumaton DSP, 155 reseptiä ja Generaattori |
 | Source/PluginProcessor.h/.cpp | MIDI, host-parametrit, automaatio, tilan tallennus, mittari |
 | Source/PluginEditor.h/.cpp | Alkuperäinen skaalautuva JUCE-käyttöliittymä, live-aaltomuoto, makrot, lukot, Undo |
 | Tests/EngineTests.cpp | DSP-testit sekä WAV-esimerkin renderöinti |
@@ -121,7 +136,7 @@ DSP:llä on etukäteen allokoidut viivepuskurit ja 16 pysyvää voice-paikkaa, e
 ## 5. Testaus
 
 Tässä työssä:
-- 115 presetin testirenderöinti: kaikki äänessä, kaikki näytteet äärellisiä.
+- 155 presetin testirenderöinti: kaikki äänessä, kaikki näytteet äärellisiä.
 - Generaattorin rajat, determinismi, lukitut makrot sekä Variationin reseptin säilyminen.
 - 32 MIDI note-on -tapahtuman voice-stealing, pitch bend, sustain, nopeat makromuutokset; 44,1/48/96 kHz.
 - Release- ja efektihäntien vaimeneminen.
@@ -159,7 +174,7 @@ WAV-esimerkissä kuuluu viisi 5 sekunnin jaksoa järjestyksessä Bass, Lead, Key
 
 ### Rajat / seuraava kehityskierros
 
-v0.4:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.4 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
+v0.5:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.5 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
 
 ## 6. Lisenssi ja julkaisu
 
