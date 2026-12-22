@@ -1,0 +1,2 @@
+JUCE 8.0.6 (51a8a6d7aeae7326956d747737ccf1575e61e209): PluginProcessor.cpp and PluginEditor.cpp syntax check with GCC 14.2 C++20: PASS.
+Windows linking, VST3 validation and FL Studio testing: NOT RUN.

@@ -1,0 +1,7 @@
+AddressSanitizer + UndefinedBehaviorSanitizer, leak detection disabled (unsupported under this runtime):
+100 factory presets: PASS; RMS 0.0292342 .. 0.105705; peak 0.258982
+Stress 44100 Hz: PASS; peak 0.526533; late tail 0
+Stress 48000 Hz: PASS; peak 0.557977; late tail 0
+Stress 96000 Hz: PASS; peak 0.527972; late tail 0
+Sustain/pedal: PASS
+DSP suite elapsed 10.9479 s
