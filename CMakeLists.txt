@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(INSTINCT VERSION 0.1.0 LANGUAGES C CXX)
+project(INSTINCT VERSION 0.2.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -36,9 +36,10 @@ if(INSTINCT_BUILD_PLUGIN)
         EDITOR_WANTS_KEYBOARD_FOCUS FALSE
         VST3_CATEGORIES Instrument Synth
         COPY_PLUGIN_AFTER_BUILD FALSE)
+    juce_add_binary_data(InstinctArt SOURCES Assets/seppo.jpg)
     juce_generate_juce_header(INSTINCT)
     target_sources(INSTINCT PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
     target_compile_definitions(INSTINCT PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-    target_link_libraries(INSTINCT PRIVATE juce::juce_audio_utils juce::juce_audio_processors
+    target_link_libraries(INSTINCT PRIVATE InstinctArt juce::juce_audio_utils juce::juce_audio_processors
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()

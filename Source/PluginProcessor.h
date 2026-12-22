@@ -34,7 +34,7 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     instinct::Engine engine;
-    std::array<std::atomic<float>*,10> params{};
+    std::array<std::atomic<float>*,11> params{};
     int scopeCounter=0,writeHead=0;
     void midi(const juce::MidiMessage&);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(InstinctProcessor)

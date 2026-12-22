@@ -19,11 +19,55 @@ struct Patch {
     int category=2, index=0;
     std::array<float,6> m{.65f,.4f,.3f,.2f,.25f,.5f};
     float gain=.72f, glide=.0f;
+    int classic=0; // 0 = original bank; 1..3 = hand-designed classic recipes
 };
 struct Recipe {
     float wave, second, blend, detune, attack, decay, sustain, release, cutoff, fm, sub;
+    float resonance=0, filterEnv=0, pitchDrop=0, pmDepth=0, pmRatio=2, pmDecay=.3f, octaveBlend=0, octaveRatio=2, vibrato=0, waveFlex=1;
+    bool resetPhase=false;
 };
+// Original recreations of familiar synthesis techniques; no recordings or samples.
+struct Classic {
+    const char* name;
+    const char* description;
+    Recipe r;
+    std::array<float,6> macros;
+    float glide;
+};
+inline constexpr Classic classics[5][3]={
+ {
+  {"808 Sub", "Long sine bass with a falling pitch transient", {0,0,0,0,.003f,.85f,.07f,.22f,2200,0,0,0,0,24,0,2,.3f,0,2,0,0,true}, {.58f,.52f,0,.16f,0,.75f},.10f},
+  {"Acid Line", "Resonant saw with an exponential filter sweep", {.67f,.67f,0,0,.003f,.25f,.66f,.08f,390,0,.10f,.83f,3.8f,0,0,2,.3f,0,2,0,.2f,true}, {.63f,.50f,.12f,.25f,.06f,.76f},.15f},
+  {"Mini Bass", "Rounded analogue dual-oscillator bass", {.68f,1,.29f,3,.006f,.27f,.75f,.15f,700,0,.35f,.25f,1.6f,0,0,2,.3f,.14f,.5f,0,.4f,true}, {.70f,.45f,.13f,.24f,.05f,.66f},.07f}
+ },
+ {
+  {"West Coast Whistle", "Slippery G-funk sine lead", {.03f,.25f,.06f,1,.009f,.24f,.90f,.14f,5500,0,0,0,0,0,0,2,.3f,0,2,.32f,.15f,true}, {.26f,.65f,.58f,.03f,.28f,.42f},.32f},
+  {"Super Saw", "Wide detuned trance lead", {.67f,.67f,.62f,23,.012f,.28f,.83f,.42f,4900,0,.02f,.08f,.65f,0,0,2,.3f,.16f,1,.06f,.2f,false}, {.34f,.78f,.52f,.18f,.42f,.5f},.03f},
+  {"Arcade Pulse", "Bright square-wave videogame-era lead", {1,1,.11f,3,.005f,.17f,.78f,.09f,6900,0,0,.08f,.5f,0,0,2,.3f,0,2,.16f,.12f,true}, {.30f,.71f,.25f,.12f,.16f,.65f},.04f}
+ },
+ {
+  {"FM Electric Piano", "Velocity-sensitive metallic attack and mellow body", {0,0,.08f,3,.004f,.90f,.24f,.35f,6700,0,0,0,0,0,.20f,3,.24f,.05f,2,0,0,true}, {.45f,.60f,.18f,.53f,.31f,.43f},0},
+  {"House Organ", "Octave and fifth drawbar-style organ", {.04f,.05f,.10f,1,.007f,.12f,.91f,.055f,8500,0,.10f,0,0,0,0,2,.3f,.54f,3,0,.1f,true}, {.39f,.66f,.11f,.07f,.15f,.4f},0},
+  {"Poly Brass", "Punchy analogue synth-brass chords", {.67f,.67f,.40f,8,.014f,.31f,.76f,.23f,800,0,.02f,.36f,3.1f,0,0,2,.3f,.18f,2,0,.22f,false}, {.56f,.59f,.28f,.16f,.24f,.65f},0}
+ },
+ {
+  {"Vintage Strings", "Ensemble-style chorus with gentle filter attack", {.67f,.67f,.48f,11,.27f,.7f,.88f,1.2f,3700,0,0,.15f,.40f,0,0,2,.3f,.24f,2,.04f,.32f,false}, {.58f,.47f,.61f,.07f,.66f,.21f},0},
+  {"Analog Dream", "Warm, wide saw and triangle atmosphere", {.40f,.67f,.48f,17,.42f,1.4f,.78f,1.7f,1800,0,.06f,.15f,.8f,0,0,2,.3f,.10f,.5f,.07f,.45f,false}, {.69f,.38f,.62f,.10f,.67f,.14f},0},
+  {"Digital Halo", "Shimmering phase-modulated ambient pad", {.02f,.32f,.32f,9,.31f,1.4f,.81f,1.6f,6500,0,0,0,0,0,.13f,2.01f,1.8f,.12f,2,.04f,.12f,false}, {.34f,.72f,.45f,.42f,.73f,.12f},0}
+ },
+ {
+  {"FM Bell", "Inharmonic bell with a decaying metal overtone", {0,0,.04f,2,.003f,.72f,.02f,.66f,9300,0,0,0,0,0,.25f,2.76f,.36f,0,2,0,0,true}, {.29f,.70f,.18f,.46f,.40f,.61f},0},
+  {"Euro Pluck", "Short filtered saw chords with a bright attack", {.67f,.67f,.44f,14,.004f,.16f,.02f,.21f,520,0,0,.44f,4.7f,0,0,2,.3f,.12f,2,0,.25f,false}, {.40f,.68f,.36f,.15f,.37f,.78f},0},
+  {"Mallet Keys", "Soft woody, pitched percussion", {.29f,.02f,.17f,2,.004f,.26f,.01f,.26f,4500,0,0,0,0,0,.09f,3.97f,.11f,.14f,2,0,.2f,true}, {.57f,.44f,.14f,.28f,.27f,.53f},0}
+ }
+};
+inline const Classic& classicAt(int c,int i){return classics[std::clamp(c,0,4)][std::clamp(i-1,0,2)];}
+inline Patch factoryClassic(int c,int i) {
+    Patch p; p.category=std::clamp(c,0,4);p.classic=std::clamp(i,1,3);
+    const auto& preset=classicAt(p.category,p.classic);p.m=preset.macros;p.glide=preset.glide;return p;
+}
 inline Recipe recipe(const Patch& p) {
+    if(p.classic) return classicAt(p.category,p.classic).r;
     constexpr Recipe bases[]{
         {.22f,.90f,.20f,3,.006f,.24f,.77f,.12f,1000,.025f,.48f},
         {.72f,.42f,.31f,8,.014f,.28f,.72f,.22f,3700,.06f,.06f},
@@ -49,9 +93,13 @@ inline Patch factory(int category,int index) {
     return p;
 }
 inline Patch variation(Patch p,uint32_t& seed,const std::array<bool,6>& locked,bool fresh) {
-    auto n=fresh?factory(p.category,int(rand01(seed)*20)):p;
-    if(fresh && n.index==p.index) n=factory(p.category,(n.index+1)%20);
-    n.gain=p.gain; n.glide=p.glide;
+    auto n=p;
+    if(fresh) {
+        const int old=p.classic?19+p.classic:p.index;
+        int choice=(old+1+int(rand01(seed)*22))%23;
+        n=choice<20?factory(p.category,choice):factoryClassic(p.category,choice-19);
+    }
+    n.gain=p.gain; if(!fresh) n.glide=p.glide;
     for(int i=0;i<6;++i) n.m[i]=locked[i]?p.m[i]:clip(n.m[i]+(rand01(seed)-.5f)*(fresh?.12f:.22f),.02f,.98f);
     return n;
 }
@@ -94,6 +142,7 @@ class Engine {
         int note=-1,ch=0,stage=0; bool held=false,sustained=false; uint64_t age=0;
         float velocity=0,env=0,freq=440,target=440,phase=0,left=0,right=0,mod=0,sub=0,lfo=0;
         float filterL=0,filterR=0,filter2L=0,filter2R=0,rel=0,lastL=0,lastR=0;
+        float octave=0, time=0, ic1L=0,ic2L=0,ic1R=0,ic2R=0;
         Recipe sound{}; int category=2;
     };
     struct Delay {
@@ -132,7 +181,7 @@ public:
         smooth=target; currentRecipe=recipe(target);
     }
     void setPatch(Patch p) {
-        if(p.index!=target.index || p.category!=target.category) currentRecipe=recipe(p);
+        if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic) currentRecipe=recipe(p);
         target=p;
     }
     void setTempo(double bpm) { tempo=float(std::clamp(bpm,45.,240.)); }
@@ -150,6 +199,8 @@ public:
         v->freq=target.glide>.001f&&lastFreq[ch]>0?lastFreq[ch]:v->target; lastFreq[ch]=v->target;
         v->phase=rand01(rng); v->left=v->phase;v->right=v->phase;v->sub=v->phase;
         v->mod=rand01(rng);v->lfo=rand01(rng);v->sound=currentRecipe;v->category=target.category;
+        v->octave=v->phase;
+        if(v->sound.resetPhase) v->phase=v->left=v->right=v->sub=v->mod=v->octave=v->lfo=0;
     }
     void noteOff(int ch,int n) {
         for(auto& v:voices) if(v.stage&&v.ch==ch&&v.note==n&&v.held) {
@@ -169,6 +220,7 @@ public:
         for(auto& v:voices) {
             if(!v.stage) continue;
             const auto& r=v.sound;
+            v.time+=1/sr;
             float a=std::max(.003f,r.attack*mix(2.0f,.45f,punch));
             float d=std::max(.035f,r.decay*mix(1.5f,.62f,punch));
             float su=clip(r.sustain*mix(1.18f,.76f,punch));
@@ -181,25 +233,42 @@ public:
             else v.freq+=(v.target-v.freq)*(1-std::exp(-1/(sr*mix(.008f,.38f,smooth.glide))));
             float lfo=std::sin(v.lfo*2*pi);
             advance(v.lfo,mix(.17f,5.2f,motion)/sr);
-            float f=v.freq*std::exp2((bend[v.ch]+lfo*motion*.10f)/12.f);
+            float sweep=r.pitchDrop*std::exp(-v.time/.025f);
+            float vib=r.vibrato*motion*std::min(1.f,v.time/.16f);
+            float f=v.freq*std::exp2((bend[v.ch]+lfo*(motion*.10f+vib)+sweep)/12.f);
             f=std::min(f,sr*.20f);
             float detune=r.detune*mix(.5f,1.8f,motion);
             float fL=f*std::exp2(-detune/1200.f),fR=f*std::exp2(detune/1200.f);
             // Conservative harmonic limit also leaves room for phase modulation.
             int level=std::clamp(int(std::floor(std::log2(std::max(1.f,sr*.30f/(f*1.04f))))),0,Tables::Levels-1);
-            float phaseMod=std::sin(v.mod*2*pi)*r.fm*tex*.20f;
-            float wave=clip(r.wave+(bright-.5f)*.27f-(warm-.5f)*.16f);
+            float pm=r.pmDepth*std::exp(-v.time/std::max(.02f,r.pmDecay))*mix(.45f,1.5f,tex)*mix(.4f,1.f,v.velocity);
+            // Reduce modulation at very high notes to avoid excessive foldback.
+            pm*=clip((sr*.38f-f*r.pmRatio)/(sr*.12f));
+            float phaseMod=std::sin(v.mod*2*pi)*(r.fm*tex*.20f+pm);
+            float wave=clip(r.wave+((bright-.5f)*.27f-(warm-.5f)*.16f)*r.waveFlex);
             float c=tables.read(v.phase+phaseMod,wave,level);
             float l=tables.read(v.left+phaseMod,r.second,level),rr=tables.read(v.right+phaseMod,r.second,level);
             float sub=std::sin(v.sub*2*pi)*r.sub;
-            advance(v.phase,f/sr);advance(v.left,fL/sr);advance(v.right,fR/sr);advance(v.mod,2*f/sr);advance(v.sub,f*.5f/sr);
+            float oct=std::sin(v.octave*2*pi)*r.octaveBlend;
+            advance(v.phase,f/sr);advance(v.left,fL/sr);advance(v.right,fR/sr);advance(v.mod,std::min(r.pmRatio*f/sr,.48f));advance(v.sub,f*.5f/sr);advance(v.octave,std::min(r.octaveRatio*f/sr,.48f));
             float noise=(rand01(rng)*2-1)*tex*tex*.032f;
-            float xL=c*(1-r.blend)+l*r.blend+sub+noise;
-            float xR=c*(1-r.blend)+rr*r.blend+sub+noise;
-            float cutoff=clip(r.cutoff*std::exp2((bright-.5f)*4.4f-(warm-.5f)*1.4f+v.env*punch*.9f+lfo*motion*.34f)*std::sqrt(f/220.f),60.f,sr*.40f);
+            float xL=c*(1-r.blend)+l*r.blend+sub+noise+oct;
+            float xR=c*(1-r.blend)+rr*r.blend+sub+noise+oct;
+            float cutoff=clip(r.cutoff*std::exp2((bright-.5f)*4.4f-(warm-.5f)*1.4f+v.env*punch*.9f+lfo*motion*.34f+r.filterEnv*std::exp(-v.time/std::max(.03f,d)))*std::sqrt(f/220.f),60.f,sr*.40f);
             float k=1-std::exp(-2*pi*cutoff/sr);
-            v.filterL+=k*(xL-v.filterL);v.filterR+=k*(xR-v.filterR);
-            v.filter2L+=k*(v.filterL-v.filter2L);v.filter2R+=k*(v.filterR-v.filter2R);
+            if(r.resonance>0) {
+                // Topology-preserving state-variable lowpass, stable under moving cutoff.
+                float g=std::tan(pi*cutoff/sr), q=2.f-1.82f*r.resonance;
+                float a1=1/(1+g*(g+q)),a2=g*a1,a3=g*a2;
+                auto filter=[&](float x,float& i1,float& i2) {
+                    float v3=x-i2,v1=a1*i1+a2*v3,v2=i2+a2*i1+a3*v3;
+                    i1=2*v1-i1;i2=2*v2-i2;return v2;
+                };
+                v.filter2L=filter(xL,v.ic1L,v.ic2L);v.filter2R=filter(xR,v.ic1R,v.ic2R);
+            } else {
+                v.filterL+=k*(xL-v.filterL);v.filterR+=k*(xR-v.filterR);
+                v.filter2L+=k*(v.filterL-v.filter2L);v.filter2R+=k*(v.filterR-v.filter2R);
+            }
             float drive=1+warm*.8f+tex*1.3f;
             constexpr float categoryGain[]{1.25f,1.3f,1.05f,1.f,1.65f};
             float amp=v.env*v.velocity*.29f*categoryGain[v.category];

@@ -1,9 +1,21 @@
-# INSTINCT v0.1.0 — Sound Explorer
+# INSTINCT v0.2.0 — Classics / Seppo edition
 
 Ensimmäinen alkuperäinen, offline-toimiva syntetisaattoriprojekti Windows x64:lle ja FL Studiolle.
 C++20 · JUCE 8.0.6 · VST3 · Standalone · CMake.
 
-**Tila:** DSP-moottori on käännetty ja testattu, JUCE-kääntäjän syntaksitarkastus on läpäisty. Windows-VST3-binääriä ei ole vielä rakennettu eikä ladattu FL Studioon. Tämä paketti on lähdekoodi, ei asennettava VST3.
+**v0.2.0:** 15 käsin määriteltyä klassikkosoundia, 100 alkuperäistä soundia, uudistettu muste-/paperi-tyylinen editori ja Seppo-maskotti. Windows-build ajetaan repositoryn Actionsissa. v0.1.0 on rakennettu onnistuneesti ja käyttäjä on kokeillut sitä.
+
+| Bass | Lead | Keys | Pad | Pluck |
+|---|---|---|---|---|
+| 808 Sub | West Coast Whistle | FM Electric Piano | Vintage Strings | FM Bell |
+| Acid Line | Super Saw | House Organ | Analog Dream | Euro Pluck |
+| Mini Bass | Arcade Pulse | Poly Brass | Digital Halo | Mallet Keys |
+
+Nämä ovat alkuperäisiä klassisten synteesitekniikoiden tulkintoja, eivät kopioituja äänitteitä tai täsmällisiä jäljitelmiä kaupallisista preseteistä. Klassikot ovat kunkin kategorian preset-valikon yläosassa. Uusi erillinen Classic preset -parametri säilyttää alkuperäisen Patch-parametrin 0–19 alueen. Vanha tila ilman classic-parametria palautetaan alkuperäiseen pankkiin. Yhteensopivuus oikeissa vanhoissa FL-projekteissa on vielä testattava.
+
+Uudet DSP-ominaisuudet: moduloitava TPT-resonanssisuodin, nuotin alun pitch sweep, vaimeneva velocityyn reagoiva vaihemodulaatio säädettävällä taajuussuhteella, ylimääräinen harmoninen oskillaattori ja vaihe-reset. Seppo-grafiikka on upotettu binääriin, joten ulkoista kuvatiedostoa ei tarvita.
+
+Uuden version lataus: Actions → Windows VST3 → uusin onnistunut ajo → Artifacts → INSTINCT-Windows-x64. Paketti sisältää VST3:n ja Standalonen.
 
 ## 1. Nopein tapa saada VST3: GitHub Actions
 
@@ -19,13 +31,13 @@ C++20 · JUCE 8.0.6 · VST3 · Standalone · CMake.
    git push -u origin main
    ```
 3. GitHubin **Actions → Windows VST3** käynnistyy pushista. Tarvittaessa **Run workflow**.
-4. Odota vihreää tulosta. Työn lopussa **Artifacts → INSTINCT-Windows-x64**. Lataa ja pura ulompi ZIP, sitten sen sisältämä `INSTINCT-Windows-x64.zip`.
+4. Odota vihreää tulosta. Työn lopussa **Artifacts → INSTINCT-Windows-x64**. Lataa ja pura ZIP.
 5. Kopioi koko `INSTINCT.vst3`-kansio (ei vain sen sisältämää DLL-tiedostoa) Windowsissa polkuun:
    `C:\Program Files\Common Files\VST3\`
    Järjestelmä voi pyytää järjestelmänvalvojan oikeutta.
 6. FL Studio: **Options → Manage plugins → Find installed plugins**. Etsi INSTINCT, merkitse suosikiksi ja avaa instrumenttina Channel Rackiin.
 
-Workflow on mukana lähdekoodissa mutta sitä ei ole tässä työssä ajettu GitHubissa. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
+Workflow on repositoriossa; v0.2:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
 
 ## 2. Kääntäminen omalla Windows-koneella
 
@@ -50,7 +62,7 @@ Tulokset:
 
 ## 3. Soittaminen ja soundien luominen
 
-Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategorian 20 lähtösoundia. Käytä MIDI:tä, DAW:n piano rollia tai käyttöliittymän koskettimistoa.
+Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategorian 20 alkuperäistä ja kolme klassikkolähtösoundia. Käytä MIDI:tä, DAW:n piano rollia tai käyttöliittymän koskettimistoa.
 
 | Säädin | Toteutus |
 |---|---|
@@ -67,10 +79,10 @@ Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategoria
 - **Variation**: pitää reseptin samana ja tekee maltillisia muutoksia makroihin.
 - **Lock**: säilyttää yksittäisen makron arvon Generate-/Variation-toiminnossa. Se ei lukitse makron taustalla olevan DSP-reseptin jokaista ominaisuutta.
 - **Undo**: palauttaa viimeksi generaattorilla tai presetin/kategorian valinnalla tehdyn muutoksen (enintään 64 askelta editorin ollessa auki). Ei korvaa DAW:n automaatiota tai tavallisten nuppien undo-toimintoa.
-- Projektin tallennus palauttaa kaikki 10 plugin-parametria. Preset-resepti syntyy kategoriasta ja indeksistä.
+- Projektin tallennus palauttaa kaikki 11 plugin-parametria. Preset-resepti syntyy kategoriasta ja indeksistä.
 - Muutetut presetit eivät vielä muodosta erillistä käyttäjäpreset-pankkia. Lukot ja undo-historia eivät tallennu projektiin.
 
-100 tehdaslähtösoundia (5 × 20) on luotu viidestä suunnitellusta reseptiperheestä deterministisillä variaatioilla; ne eivät ole 100 erikseen korvakuulolla viimeisteltyä preset-tiedostoa. Generaattori on sääntöpohjainen, ei neuroverkko, eikä vaadi verkkoyhteyttä.
+100 alkuperäistä tehdaslähtösoundia (5 × 20) on luotu viidestä suunnitellusta reseptiperheestä deterministisillä variaatioilla; ne eivät ole 100 erikseen korvakuulolla viimeisteltyä preset-tiedostoa. Lisäksi 15 klassikkosoundia on määritelty erillisin DSP-reseptein. Generaattori on sääntöpohjainen, ei neuroverkko, eikä vaadi verkkoyhteyttä.
 
 ## 4. Arkkitehtuuri
 
@@ -97,7 +109,7 @@ MIDI / piano roll         APVTS: host automation + state
 
 | Tiedosto | Vastuu |
 |---|---|
-| Source/Engine.h | JUCE-riippumaton DSP, 100 reseptiä ja Generaattori |
+| Source/Engine.h | JUCE-riippumaton DSP, 115 reseptiä ja Generaattori |
 | Source/PluginProcessor.h/.cpp | MIDI, host-parametrit, automaatio, tilan tallennus, mittari |
 | Source/PluginEditor.h/.cpp | Alkuperäinen skaalautuva JUCE-käyttöliittymä, live-aaltomuoto, makrot, lukot, Undo |
 | Tests/EngineTests.cpp | DSP-testit sekä WAV-esimerkin renderöinti |
@@ -109,7 +121,7 @@ DSP:llä on etukäteen allokoidut viivepuskurit ja 16 pysyvää voice-paikkaa, e
 ## 5. Testaus
 
 Tässä työssä:
-- 100 presetin testirenderöinti: kaikki äänessä, kaikki näytteet äärellisiä.
+- 115 presetin testirenderöinti: kaikki äänessä, kaikki näytteet äärellisiä.
 - Generaattorin rajat, determinismi, lukitut makrot sekä Variationin reseptin säilyminen.
 - 32 MIDI note-on -tapahtuman voice-stealing, pitch bend, sustain, nopeat makromuutokset; 44,1/48/96 kHz.
 - Release- ja efektihäntien vaimeneminen.
@@ -147,7 +159,7 @@ WAV-esimerkissä kuuluu viisi 5 sekunnin jaksoa järjestyksessä Bass, Lead, Key
 
 ### Rajat / seuraava kehityskierros
 
-Ei vielä valmista Windows-binääriä, FL Studio -testiä, GUI:n visuaalista renderöintitarkastusta, mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.1 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
+v0.2:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.2 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
 
 ## 6. Lisenssi ja julkaisu
 

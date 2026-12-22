@@ -11,6 +11,7 @@ AudioProcessorValueTreeState::ParameterLayout InstinctProcessor::layout() {
     p.add(std::make_unique<AudioParameterFloat>(ParameterID{"glide",1},"Glide",NormalisableRange<float>{0,1,.001f},defaults.glide));
     p.add(std::make_unique<AudioParameterChoice>(ParameterID{"category",1},"Category",StringArray{"Bass","Lead","Keys","Pad","Pluck"},2));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"patch",1},"Patch",0,19,0));
+    p.add(std::make_unique<AudioParameterInt>(ParameterID{"classic",1},"Classic preset",0,3,0));
     return p;
 }
 InstinctProcessor::InstinctProcessor()
@@ -18,17 +19,17 @@ InstinctProcessor::InstinctProcessor()
      state(*this,nullptr,"INSTINCT_STATE",layout()) {
     for(int i=0;i<6;++i) params[i]=state.getRawParameterValue(instinct::macroIds[i]);
     params[6]=state.getRawParameterValue("gain");params[7]=state.getRawParameterValue("glide");
-    params[8]=state.getRawParameterValue("category");params[9]=state.getRawParameterValue("patch");
+    params[8]=state.getRawParameterValue("category");params[9]=state.getRawParameterValue("patch");params[10]=state.getRawParameterValue("classic");
 }
 instinct::Patch InstinctProcessor::getPatch() const {
     instinct::Patch p;
     for(int i=0;i<6;++i) p.m[i]=params[i]->load();
-    p.gain=params[6]->load();p.glide=params[7]->load();p.category=int(params[8]->load());p.index=int(params[9]->load());
+    p.gain=params[6]->load();p.glide=params[7]->load();p.category=int(params[8]->load());p.index=int(params[9]->load());p.classic=int(params[10]->load());
     return p;
 }
 void InstinctProcessor::applyPatch(const instinct::Patch& p) {
     auto set=[&](const char* id,float v){if(auto* q=state.getParameter(id)){q->beginChangeGesture();q->setValueNotifyingHost(q->convertTo0to1(v));q->endChangeGesture();}};
-    set("category",float(p.category));set("patch",float(p.index));
+    set("category",float(p.category));set("patch",float(p.index));set("classic",float(p.classic));
     for(int i=0;i<6;++i) set(instinct::macroIds[i],p.m[i]);
     set("gain",p.gain);set("glide",p.glide);
 }
@@ -83,8 +84,14 @@ void InstinctProcessor::getStateInformation(MemoryBlock& dest) {
     auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);
 }
 void InstinctProcessor::setStateInformation(const void* data,int bytes) {
-    if(auto xml=getXmlFromBinary(data,bytes)) if(xml->hasTagName(state.state.getType().toString()))
-        state.replaceState(ValueTree::fromXml(*xml));
+    if(auto xml=getXmlFromBinary(data,bytes)) if(xml->hasTagName(state.state.getType().toString())) {
+        auto tree=ValueTree::fromXml(*xml);
+        if(!tree.getChildWithProperty("id","classic").isValid()) {
+            ValueTree classic("PARAM");classic.setProperty("id","classic",nullptr);classic.setProperty("value",0,nullptr);
+            tree.appendChild(classic,nullptr);
+        }
+        state.replaceState(tree);
+    }
 }
 AudioProcessorEditor* InstinctProcessor::createEditor(){return new InstinctEditor(*this);}
 AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new InstinctProcessor();}

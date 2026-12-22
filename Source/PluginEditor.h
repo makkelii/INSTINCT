@@ -20,13 +20,15 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>,6> attachments;
     juce::Slider gain,glide;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttach,glideAttach;
-    juce::TextButton generate{"GENERATE"},variation{"Variation"},undo{"Undo"};
+    juce::TextButton generate{"Generate"},variation{"Variation"},undo{"Undo"},previous{"<"},next{">"};
     juce::MidiKeyboardComponent keyboard;
     juce::TooltipWindow tips{this, 600};
     std::vector<instinct::Patch> history;
     uint32_t seed=0x5ca7a1u;
     int shownCat=-1,shownPatch=-1;
-    juce::Rectangle<int> screen;
+    juce::Image mascot;
+    juce::Rectangle<int> screen, artwork, macroPanel, header, meta, transport;
+    void browse(int delta);
     void timerCallback() override;
     void commit(instinct::Patch);
     void randomise(bool);
