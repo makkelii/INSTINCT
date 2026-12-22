@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "ArtworkLayout.h"
 #include <iostream>
 #include <cstdlib>
 #include <fstream>
@@ -38,6 +39,26 @@ void demo(Engine& e,const std::string& path){
 }
 int main(int argc,char** argv){
     auto start=std::chrono::steady_clock::now();
+    int tested=0;
+    for(int w=760;w<=1500;w+=37)for(int h=590;h<=1000;h+=41){
+        UIBox canvas{0,0,w-24,h-245};
+        auto layout=artworkLayout(canvas.w,canvas.h);
+        check(canvas.contains(layout.art),"artwork outside canvas");
+        check(layout.art.contains(layout.nose),"nose outside image");
+        for(int i=0;i<4;++i){
+            check(layout.art.contains(layout.knobs[i]),"hotspot outside image");
+            check(!layout.knobs[i].overlaps(layout.nose),"nose overlaps hotspot");
+            check(canvas.contains(layout.labels[i]),"label outside canvas");
+            UIBox detail=layout.labels[i];detail.y+=detail.h+5;
+            check(canvas.contains(detail),"description outside canvas");
+            for(int j=0;j<i;++j){
+                check(!layout.knobs[i].overlaps(layout.knobs[j]),"hotspots overlap");
+                check(!layout.labels[i].overlaps(layout.labels[j]),"labels overlap");
+            }
+        }
+        ++tested;
+    }
+    std::cout<<tested<<" canvas sizes: artwork, hotspots, nose and labels PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<23;++p){

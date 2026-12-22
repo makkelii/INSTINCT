@@ -1,7 +1,9 @@
-# INSTINCT v0.3.0 — Four controls
+# INSTINCT v0.4.0 — Seppo / interactive artwork
 
 Ensimmäinen alkuperäinen, offline-toimiva syntetisaattoriprojekti Windows x64:lle ja FL Studiolle.
 C++20 · JUCE 8.0.6 · VST3 · Standalone · CMake.
+
+**v0.4.0:** neljä makroa suoraan Sepon kuvassa: Tone ja Motion silmissä, Shape kaulapannan soljessa ja Space pannan riipuksessa. Nenä on toinen Generate-painike; Seppo räpäyttää silmiään uuden soundin generoinnin merkiksi. Yhtenäinen paperitausta, kompakti yläpalkki ja koko leveydellä näkyvä koskettimisto. Edellinen DSP-moottori, 115 presettiä ja kaikki VST3-parametrit säilyvät.
 
 **v0.3.0:** neljä suoritusmakroa: Tone ja Motion ovat Sepon interaktiiviset silmät, Shape ja Space paneelin säätimiä. Silmän aukeaminen seuraa makron arvoa. Generaattori painottaa klassikoita ja pitää Variations-toiminnon lähellä reseptin lähtökohtaa. Alkuperäiset 11 VST3-parametria ja niiden ID:t säilyvät.
 
@@ -39,7 +41,7 @@ Uuden version lataus: Actions → Windows VST3 → uusin onnistunut ajo → Arti
    Järjestelmä voi pyytää järjestelmänvalvojan oikeutta.
 6. FL Studio: **Options → Manage plugins → Find installed plugins**. Etsi INSTINCT, merkitse suosikiksi ja avaa instrumenttina Channel Rackiin.
 
-Workflow on repositoriossa; v0.3:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
+Workflow on repositoriossa; v0.4:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
 
 ## 2. Kääntäminen omalla Windows-koneella
 
@@ -70,11 +72,11 @@ Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategoria
 |---|---|
 | Tone (vasen silmä) | Brightness + käänteisesti Warmth, tummasta ja pehmeästä kirkkaaseen |
 | Motion (oikea silmä) | Movement + maltillisesti Texture, staattisesta elävään |
-| Shape | Punch: envelope, iskevyys ja transientti |
-| Space | Tilavaikutelma, chorus, delay ja reverb |
+| Shape (kaulapannan solki) | Punch: envelope, iskevyys ja transientti |
+| Space (pannan riipus) | Tilavaikutelma, chorus, delay ja reverb |
 
-- Silmiä säädetään hiirellä vetämällä, kuten tavallista rotary-säädintä. Kaksiklikkaus palauttaa keskiasentoon.
-- **Generate** valitsee eri reseptin nykyisestä kategoriasta. Klassikot saavat suuremman painoarvon. **Variation** pitää reseptin samana ja muuntelee sen neljää musiikillista makroa reseptikohtaisissa rajoissa. Toistuva arpominen ei aja arvoja järjestelmällisesti ääripäihin.
+- Silmiä ja kaulapannan säätimiä säädetään hiirellä vetämällä, kuten tavallista rotary-säädintä. Kaksiklikkaus palauttaa keskiasentoon.
+- **Generate** tai Sepon nenän klikkaus valitsee eri reseptin nykyisestä kategoriasta. Klassikot saavat suuremman painoarvon. **Variation** pitää reseptin samana ja muuntelee sen neljää musiikillista makroa reseptikohtaisissa rajoissa. Toistuva arpominen ei aja arvoja järjestelmällisesti ääripäihin.
 - **Locks** avaa neljän makron lukitusvalikon; lukitus säilyttää makron ohjaamien raakaparametrien arvot. Reseptin vaihto voi silti vaikuttaa soundin luonteeseen.
 - **Undo** palauttaa viimeksi tehdyn preset-, generaattori- tai makromuutoksen (64 askelta editorin ollessa auki).
 - Kaikki 11 vanhaa host-parametria säilyvät. Output ja Glide ovat edelleen DAW:n automaatioparametreina, vaikka niitä ei näytetä editorissa. Tone ja Motion ovat suhteellisia makroja: myös aiemmat manuaaliset asetukset säilyvät. Projektitallennuksen yhteensopivuus oikeissa FL-projekteissa on vielä varmistettava.
@@ -157,7 +159,7 @@ WAV-esimerkissä kuuluu viisi 5 sekunnin jaksoa järjestyksessä Bass, Lead, Key
 
 ### Rajat / seuraava kehityskierros
 
-v0.3:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.3 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
+v0.4:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.4 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
 
 ## 6. Lisenssi ja julkaisu
 
