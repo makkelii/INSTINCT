@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "ArtworkLayout.h"
+#include "Curated.h"
 #include <iostream>
 #include <cstdlib>
 #include <fstream>
@@ -59,6 +60,21 @@ int main(int argc,char** argv){
         ++tested;
     }
     std::cout<<tested<<" canvas sizes: artwork, hotspots, nose and labels PASS\n";
+    for(int w=640;w<=1100;w+=23)for(int h=568;h<=976;h+=34){
+        UIBox canvas{0,0,w-24,h-247};
+        auto l=seppoLayout(canvas.w,canvas.h);
+        check(canvas.contains(l.nose),"new nose outside canvas");
+        for(int i=0;i<2;++i){
+            check(canvas.contains(l.knobs[i]),"new eye outside canvas");
+            check(!l.knobs[i].overlaps(l.nose),"new nose overlap");
+            check(canvas.contains(l.labels[i]),"new value label outside canvas");
+            UIBox header=l.labels[i];header.y-=22;header.h=20;
+            UIBox footer=l.labels[i];footer.y+=39;footer.h=19;
+            check(canvas.contains(header)&&canvas.contains(footer),"new callout outside canvas");
+        }
+        check(!l.knobs[0].overlaps(l.knobs[1]),"new eyes overlap");
+    }
+    std::cout<<"273 SEPPO canvas configurations PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
@@ -146,6 +162,27 @@ int main(int argc,char** argv){
         }
     }
     std::cout<<"Four performance macros: 3100 mappings + 620 group lock tests PASS\n";
+    double classicMin=1,classicMax=0;float classicPeak=0;int testedClassic=0;
+    for(int c=0;c<5;++c)for(int i=0;i<curatedCount;++i){
+        auto anchor=curatedPreset(c,i);
+        check(curatedIndex(anchor)==i,"curated roster duplicate or incorrect slot");
+        auto discovered=discover(anchor,seed);
+        check(curatedIndex(discovered)>=0&&curatedIndex(discovered)!=i,"discover outside roster");
+        for(int j=0;j<6;++j)check(discovered.m[j]==factorySlot(c,patchSlot(discovered)).m[j],"discover changed preset values");
+        for(float tone:{0.f,.5f,1.f})for(float space:{0.f,.5f,1.f}){
+            auto p=setCuratedDial(setCuratedDial(anchor,0,tone),1,space);
+            check(p.m[Movement]==anchor.m[Movement]&&p.m[Punch]==anchor.m[Punch],"curated envelope or motion changed");
+            check(std::abs(dialValue(p,0)-tone)<.001f&&std::abs(dialValue(p,1)-space)<.001f,"curated control inverse");
+            if(c==0)check(p.m[Space]<=.171f,"bass effect too wet");
+            e.setPatch(p);e.prepare(44100);int root=c==0?40:60;e.noteOn(0,root,.85f);
+            if(c>=2){e.noteOn(0,root+3,.8f);e.noteOn(0,root+7,.8f);}
+            Stats a;for(int j=0;j<26460;++j)a.add(e.next());
+            e.allOff(0);for(int j=0;j<4410;++j)a.add(e.next());
+            check(a.rms()>.001,"inaudible curated preset endpoint");
+            classicMin=std::min(classicMin,a.rms());classicMax=std::max(classicMax,a.rms());classicPeak=std::max(classicPeak,a.peak);++testedClassic;
+        }
+    }
+    std::cout<<testedClassic<<" curated preset/control combinations: PASS; RMS "<<classicMin<<" .. "<<classicMax<<"; peak "<<classicPeak<<"\n";
     double generatedMin=1,generatedMax=0;float generatedPeak=0;
     for(int c=0;c<5;++c){
         auto p=factoryClassic(c,1);std::array<bool,6> locks{};

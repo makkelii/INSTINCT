@@ -1,0 +1,59 @@
+#pragma once
+#include "Engine.h"
+
+namespace instinct {
+// Six selected sound archetypes per category. Other legacy recipes remain loadable by old sessions.
+inline constexpr int curatedCount=6;
+// Original slots 0..19, Classics 20..22, Styles 23..30.
+inline constexpr int roster[5][curatedCount]={
+    {20,28,22,21,23,29}, // 808 Sub, Crunch 808, Mini Bass, Acid Line, Fingerstyle, Reese
+    {20,21,22,24,23,30}, // Whistle, Super Saw, Pulse, Flute, Silk, Octave
+    {20,24,21,25,27,22}, // FM piano, reed, house organ, tonewheel, clavi, brass
+    {20,21,22,25,26,27}, // strings, analog, digital, choir, drone, cinematic
+    {20,21,22,23,25,28}  // bell, pluck, mallet, nylon, kalimba, harp
+};
+inline int curatedIndex(const Patch& p){
+    int slot=patchSlot(p);
+    for(int i=0;i<curatedCount;++i)if(roster[std::clamp(p.category,0,4)][i]==slot)return i;
+    return -1;
+}
+inline Patch curatedPreset(int c,int i){return factorySlot(c,roster[std::clamp(c,0,4)][std::clamp(i,0,curatedCount-1)]);}
+inline const Classic& curatedInfo(int c,int i) {
+    int slot=roster[std::clamp(c,0,4)][std::clamp(i,0,curatedCount-1)];
+    return slot>=23?styleAt(c,slot-22):classicAt(c,slot-19);
+}
+inline Patch discover(Patch current,uint32_t& seed){
+    int old=curatedIndex(current),pick=int(rand01(seed)*curatedCount);
+    if(pick==old)pick=(pick+1+int(rand01(seed)*(curatedCount-1)))%curatedCount;
+    auto p=curatedPreset(current.category,pick);p.gain=current.gain;return p;
+}
+// Keep every adjustment near the designed sound, rather than exposing the DSP limits.
+struct Range {float lo,hi;};
+inline constexpr std::array<int,3> toneParams{Brightness,Warmth,Texture};
+inline constexpr std::array<int,1> spaceParams{Space};
+inline constexpr std::array<const char*,2> dialNames{"Tone","Space"};
+inline Range curatedRange(const Patch& p,int dial){
+    auto a=factorySlot(p.category,patchSlot(p));int c=std::clamp(p.category,0,4);
+    if(dial==0){
+        constexpr float depth[]{.20f,.23f,.23f,.25f,.23f};
+        float base=a.m[Brightness],d=depth[c];return {clip(base-d),clip(base+d)};
+    }
+    constexpr float maxWet[]{.17f,.58f,.52f,.87f,.62f};
+    float center=a.m[Space];return {clip(center-.24f),clip(std::max(center,std::min(center+.25f,maxWet[c])))};
+}
+inline float dialValue(const Patch& p,int dial){
+    auto r=curatedRange(p,dial);float v=p.m[dial==0?Brightness:Space];
+    return clip((v-r.lo)/std::max(.0001f,r.hi-r.lo));
+}
+inline Patch setCuratedDial(Patch p,int dial,float norm){
+    auto a=factorySlot(p.category,patchSlot(p));auto bounds=curatedRange(p,dial);
+    float v=mix(bounds.lo,bounds.hi,clip(norm));
+    if(dial==0){
+        float delta=v-a.m[Brightness];p.m[Brightness]=v;
+        p.m[Warmth]=clip(a.m[Warmth]-.38f*delta);
+        auto r=recipe(a);float textureLink=r.driveBoost>0?.25f:r.pmDepth>0?.12f:0.f;
+        p.m[Texture]=clip(a.m[Texture]+textureLink*delta);
+    }else p.m[Space]=v;
+    return p;
+}
+}

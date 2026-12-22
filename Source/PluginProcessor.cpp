@@ -4,14 +4,14 @@
 using namespace juce;
 AudioProcessorValueTreeState::ParameterLayout InstinctProcessor::layout() {
     AudioProcessorValueTreeState::ParameterLayout p;
-    auto defaults=instinct::factory(2,0);
+    auto defaults=instinct::factoryClassic(2,1);
     for(int i=0;i<6;++i) p.add(std::make_unique<AudioParameterFloat>(
         ParameterID{instinct::macroIds[i],1},instinct::macroNames[i],NormalisableRange<float>{0,1,.001f},defaults.m[i]));
     p.add(std::make_unique<AudioParameterFloat>(ParameterID{"gain",1},"Output",NormalisableRange<float>{0,1,.001f},defaults.gain));
     p.add(std::make_unique<AudioParameterFloat>(ParameterID{"glide",1},"Glide",NormalisableRange<float>{0,1,.001f},defaults.glide));
     p.add(std::make_unique<AudioParameterChoice>(ParameterID{"category",1},"Category",StringArray{"Bass","Lead","Keys","Pad","Pluck"},2));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"patch",1},"Patch",0,19,0));
-    p.add(std::make_unique<AudioParameterInt>(ParameterID{"classic",1},"Classic preset",0,3,0));
+    p.add(std::make_unique<AudioParameterInt>(ParameterID{"classic",1},"Classic preset",0,3,1));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"style",1},"Style preset",0,instinct::stylesPerCategory,0));
     return p;
 }

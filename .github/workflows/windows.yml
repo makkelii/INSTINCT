@@ -23,5 +23,5 @@ jobs:
       - name: Upload plugins
         uses: actions/upload-artifact@v6
         with:
-          name: INSTINCT-Windows-x64
+          name: SEPPO-Windows-x64
           path: build/INSTINCT_artefacts/Release/

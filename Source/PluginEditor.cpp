@@ -17,7 +17,7 @@ InstinctEditor::Style::Style(){
     setColour(TooltipWindow::backgroundColourId,paper);setColour(TooltipWindow::textColourId,bg);
 }
 Font InstinctEditor::Style::getTextButtonFont(TextButton& b,int height) {
-    return type(std::min(16.f,height*.48f),b.getButtonText()=="Generate"||b.getToggleState());
+    return type(std::min(16.f,height*.48f),b.getComponentID()=="discover"||b.getToggleState());
 }
 void InstinctEditor::Style::drawButtonBackground(Graphics& g,Button& b,const Colour& colour,bool hovered,bool down) {
     auto r=b.getLocalBounds().toFloat().reduced(.5f);
@@ -31,8 +31,8 @@ void InstinctEditor::Style::drawButtonBackground(Graphics& g,Button& b,const Col
     if(hovered)c=c.brighter(.10f);if(down)c=c.darker(.14f);
     if(!b.isEnabled())c=c.withAlpha(.46f);
     g.setColour(c);g.fillRoundedRectangle(r,3.f);
-    if(!b.getToggleState()&&b.getButtonText()!="Generate"){g.setColour(line.withAlpha(b.isEnabled()?.8f:.35f));g.drawRoundedRectangle(r,3.f,1.f);}
-    if(b.getButtonText()=="Generate"&&b.isEnabled()){g.setColour(accent.brighter(.20f));g.drawRoundedRectangle(r,3.f,1.f);}
+    if(!b.getToggleState()&&b.getComponentID()!="discover"){g.setColour(line.withAlpha(b.isEnabled()?.8f:.35f));g.drawRoundedRectangle(r,3.f,1.f);}
+    if(b.getComponentID()=="discover"&&b.isEnabled()){g.setColour(accent.brighter(.20f));g.drawRoundedRectangle(r,3.f,1.f);}
 }
 void InstinctEditor::Style::drawComboBox(Graphics& g,int w,int h,bool down,int,int,int,int,ComboBox& box) {
     auto r=Rectangle<float>(0,0,float(w),float(h)).reduced(.5f);
@@ -46,7 +46,7 @@ void InstinctEditor::Style::drawRotarySlider(Graphics& g,int x,int y,int w,int h
     auto r=Rectangle<float>(float(x),float(y),float(w),float(h)).reduced(5);
     float rad=std::max(3.f,std::min(r.getWidth(),r.getHeight())*.5f-3);auto c=r.getCentre();float angle=start+pos*(end-start);
     bool eye=slider.getComponentID().startsWith("eye");
-    bool buckle=slider.getComponentID()=="buckle";
+
     if(eye){
         // The illustration itself is the control surface; the eyelid changes with tone/motion.
         float open=pos*(1-blink);
@@ -62,11 +62,6 @@ void InstinctEditor::Style::drawRotarySlider(Graphics& g,int x,int y,int w,int h
             if(open<.95f&&open>.03f){Path edge;edge.startNewSubPath(e.getX(),level);edge.quadraticTo(c.x,level+eh*.22f,e.getRight(),level);g.setColour(Colour(0xffc7b89a).withAlpha(.68f));g.strokePath(edge,PathStrokeType(1.1f));}
             if(open<=.03f){g.setColour(Colour(0xffd5c5a6));g.drawLine(e.getX()+ew*.15f,c.y,e.getRight()-ew*.15f,c.y,1.3f);}
         }
-    } else {
-        // Buckle and tag: tiny moving needle embedded in the existing collar hardware.
-        float needle=rad*(buckle?.43f:.37f);
-        g.setColour(printInk.withAlpha(.87f));g.fillEllipse(Rectangle<float>(needle*1.25f,needle*1.25f).withCentre(c));
-        g.setColour(paper);g.drawLine(c.x,c.y,c.x+std::sin(angle)*needle*.51f,c.y-std::cos(angle)*needle*.51f,2.f);
     }
     // Shared ink/orange arc and marker make all four hotspots discoverable.
     Path track;track.addCentredArc(c.x,c.y,rad,rad,0,start,end,true);
@@ -83,95 +78,84 @@ InstinctEditor::InstinctEditor(InstinctProcessor& p):AudioProcessorEditor(p),pro
     seed=uint32_t(Random::getSystemRandom().nextInt())|1u;
     for(int i=0;i<5;++i){
         auto& b=cats[size_t(i)];b.setButtonText(instinct::categories[size_t(i)]);addAndMakeVisible(b);
-        b.onClick=[this,i]{if(proc.getPatch().category!=i){auto n=instinct::factoryStyle(i,1);n.gain=proc.getPatch().gain;commit(n);}};
+        b.onClick=[this,i]{if(proc.getPatch().category!=i){auto n=instinct::curatedPreset(i,0);n.gain=proc.getPatch().gain;commit(n);}};
     }
     addAndMakeVisible(patches);patches.onChange=[this]{
-        int i=patches.getSelectedId()-1;if(i<0||i>=instinct::totalPerCategory)return;
-        auto n=instinct::factorySlot(proc.getPatch().category,i);
+        int i=patches.getSelectedId()-1;if(i<0||i>=instinct::curatedCount)return;
+        auto n=instinct::curatedPreset(proc.getPatch().category,i);
         n.gain=proc.getPatch().gain;commit(n);
     };
-    static const char* descriptions[]={"Drag the left eye: darker and warmer to brighter and clearer","Drag the right eye: still to animated","Drag the collar buckle: gentle to punchy","Drag the collar tag: dry to spacious"};
+    static const char* descriptions[]={"Drag the left eye: darker and warmer to brighter, within this preset's range","Drag the right eye: a little more or less room, within this preset's range"};
     auto initial=proc.getPatch();
-    for(int i=0;i<4;++i){
+    for(int i=0;i<2;++i){
         auto& k=knobs[size_t(i)];k.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
         k.setRotaryParameters(MathConstants<float>::pi*1.25f,MathConstants<float>::pi*2.75f,true);
-        k.setTextBoxStyle(Slider::NoTextBox,false,0,0);k.setRange(0,1,.001);k.setValue(initial.m[instinct::macroPrimary[i]],dontSendNotification);
-        k.setComponentID(i==0?"eyeTone":i==1?"eyeMotion":i==2?"buckle":"tag");
-        k.setTooltip(descriptions[i]);k.setMouseDragSensitivity(200);k.setDoubleClickReturnValue(true,.5);
-        k.setTitle(instinct::soundMacroNames[i]);addAndMakeVisible(k);
+        k.setTextBoxStyle(Slider::NoTextBox,false,0,0);k.setRange(0,1,.001);k.setValue(instinct::dialValue(initial,i),dontSendNotification);
+        k.setComponentID(i==0?"eyeTone":"eyeSpace");k.setTooltip(descriptions[i]);k.setMouseDragSensitivity(200);
+        k.setTitle(instinct::dialNames[i]);addAndMakeVisible(k);
         k.onDragStart=[this,i]{gestureStart[i]=proc.getPatch();remember();dragging[i]=true;macroGesture(i,true);};
         k.onDragEnd=[this,i]{macroGesture(i,false);dragging[i]=false;};
         k.onValueChange=[this,i]{macroChanged(i);};
-        auto& l=labels[size_t(i)];l.setJustificationType(i%2?Justification::centredRight:Justification::centredLeft);l.setFont(type(17,true));
-        l.setColour(Label::textColourId,printInk);
-        l.setInterceptsMouseClicks(false,false);addAndMakeVisible(l);
+        auto& l=values[size_t(i)];l.setJustificationType(i?Justification::centredRight:Justification::centredLeft);
+        l.setFont(type(29,true));l.setColour(Label::textColourId,printInk);l.setInterceptsMouseClicks(false,false);addAndMakeVisible(l);
     }
-    for(auto* b:{&generate,&variation,&undo,&previous,&next,&lockMenu,&nose})addAndMakeVisible(*b);
-    nose.setComponentID("nose");nose.setTitle("Generate sound");nose.setTooltip("Click Seppo's nose to generate a sound");nose.onClick=[this]{randomise(true);};
-    generate.setColour(TextButton::buttonColourId,accent);generate.setColour(TextButton::textColourOffId,bg);
-    generate.onClick=[this]{randomise(true);};variation.onClick=[this]{randomise(false);};
-    undo.onClick=[this]{if(!history.empty()){proc.applyPatch(history.back());history.pop_back();refresh();}};
-    previous.onClick=[this]{browse(-1);};next.onClick=[this]{browse(1);};lockMenu.onClick=[this]{showLocks();};
-    previous.setTooltip("Previous preset");next.setTooltip("Next preset");lockMenu.setTooltip("Keep specific sound characteristics when generating");
+    for(auto* b:{&generate,&undo,&previous,&next,&nose})addAndMakeVisible(*b);
+    nose.setComponentID("nose");nose.setTitle("Discover a classic");nose.setTooltip("Click Seppo's nose to find another curated classic");nose.onClick=[this]{randomise();};
+    generate.setComponentID("discover");generate.setColour(TextButton::buttonColourId,accent);generate.setColour(TextButton::textColourOffId,bg);
+    generate.onClick=[this]{randomise();};undo.onClick=[this]{if(!history.empty()){proc.applyPatch(history.back());history.pop_back();refresh();}};
+    previous.onClick=[this]{browse(-1);};next.onClick=[this]{browse(1);};
+    previous.setTooltip("Previous classic");next.setTooltip("Next classic");
     keyboard.setAvailableRange(36,84);keyboard.setLowestVisibleKey(36);keyboard.setScrollButtonsVisible(false);
     keyboard.setColour(MidiKeyboardComponent::whiteNoteColourId,paper);keyboard.setColour(MidiKeyboardComponent::blackNoteColourId,Colour(0xff20211e));
     keyboard.setColour(MidiKeyboardComponent::keyDownOverlayColourId,accent.withAlpha(.8f));addAndMakeVisible(keyboard);
-    setResizable(true,true);setResizeLimits(760,590,1500,1000);setSize(940,720);
+    setResizable(true,true);setResizeLimits(640,568,1100,976);
+    if(auto* constrainer=getConstrainer())constrainer->setFixedAspectRatio(780.0/692.0);
+    setSize(780,692);
     refresh();startTimerHz(30);
 }
-InstinctEditor::~InstinctEditor(){stopTimer();for(int i=0;i<4;++i)if(dragging[i])macroGesture(i,false);setLookAndFeel(nullptr);}
+InstinctEditor::~InstinctEditor(){stopTimer();for(int i=0;i<2;++i)if(dragging[i])macroGesture(i,false);setLookAndFeel(nullptr);}
 void InstinctEditor::remember(){if(history.size()>=64)history.erase(history.begin());history.push_back(proc.getPatch());}
 void InstinctEditor::commit(instinct::Patch p){remember();proc.applyPatch(p);refresh();}
 void InstinctEditor::macroGesture(int i,bool begin){
-    for(int m:{instinct::macroPrimary[i],instinct::macroSecondary[i]})if(m>=0)if(auto* q=proc.state.getParameter(instinct::macroIds[m])){
-        if(begin)q->beginChangeGesture();else q->endChangeGesture();
-    }
+    auto change=[&](int m){if(auto* q=proc.state.getParameter(instinct::macroIds[m])){if(begin)q->beginChangeGesture();else q->endChangeGesture();}};
+    if(i==0)for(int m:instinct::toneParams)change(m);else for(int m:instinct::spaceParams)change(m);
 }
 void InstinctEditor::macroChanged(int i){
     bool solo=!dragging[i];auto p=solo?proc.getPatch():gestureStart[i];
     if(solo){remember();macroGesture(i,true);}
-    auto n=instinct::setSoundMacro(p,i,float(knobs[i].getValue()));
-    for(int m:{instinct::macroPrimary[i],instinct::macroSecondary[i]})if(m>=0)if(auto* q=proc.state.getParameter(instinct::macroIds[m]))
-        q->setValueNotifyingHost(q->convertTo0to1(n.m[m]));
+    auto n=instinct::setCuratedDial(p,i,float(knobs[i].getValue()));
+    auto change=[&](int m){if(auto* q=proc.state.getParameter(instinct::macroIds[m]))q->setValueNotifyingHost(q->convertTo0to1(n.m[m]));};
+    if(i==0)for(int m:instinct::toneParams)change(m);else for(int m:instinct::spaceParams)change(m);
     if(solo)macroGesture(i,false);refresh();
 }
-void InstinctEditor::showLocks(){
-    PopupMenu menu;for(int i=0;i<4;++i)menu.addItem(i+1,instinct::soundMacroNames[i],true,locks[i]);
-    Component::SafePointer<InstinctEditor> self(this);
-    menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&lockMenu),[self](int id){
-        if(self&&id>=1&&id<=4){self->locks[size_t(id-1)]=!self->locks[size_t(id-1)];int n=int(std::count(self->locks.begin(),self->locks.end(),true));self->lockMenu.setButtonText(n?"Locks ("+String(n)+")":"Locks");self->refresh();}
-    });
-}
-void InstinctEditor::randomise(bool fresh){
-    if(fresh)blinkStart=Time::getMillisecondCounterHiRes();
-    commit(instinct::variation(proc.getPatch(),seed,instinct::expandLocks(locks),fresh));
+void InstinctEditor::randomise(){
+    blinkStart=Time::getMillisecondCounterHiRes();commit(instinct::discover(proc.getPatch(),seed));
 }
 void InstinctEditor::browse(int d){
-    auto p=proc.getPatch();int slot=instinct::patchSlot(p);
-    // Browser order matches the menu: Styles, Classics, Originals.
-    int order=slot>=23?slot-23:slot>=20?instinct::stylesPerCategory+slot-20:instinct::stylesPerCategory+3+slot;
-    order=(order+d+instinct::totalPerCategory)%instinct::totalPerCategory;
-    int idx=order<instinct::stylesPerCategory?23+order:order<instinct::stylesPerCategory+3?20+order-instinct::stylesPerCategory:order-instinct::stylesPerCategory-3;
-    auto n=instinct::factorySlot(p.category,idx);
-    n.gain=p.gain;commit(n);
+    auto p=proc.getPatch();int i=instinct::curatedIndex(p);
+    i=i<0?(d>0?0:instinct::curatedCount-1):(i+d+instinct::curatedCount)%instinct::curatedCount;
+    auto n=instinct::curatedPreset(p.category,i);n.gain=p.gain;commit(n);
 }
 void InstinctEditor::refresh(){
-    auto p=proc.getPatch();const int item=instinct::patchSlot(p)+1;
-    if(shownCat!=p.category){
-        shownCat=p.category;shownPatch=-1;
+    auto p=proc.getPatch();int slot=instinct::patchSlot(p),idx=instinct::curatedIndex(p);
+    if(shownCat!=p.category||shownPatch!=slot){
+        shownCat=p.category;shownPatch=slot;
         for(int i=0;i<5;++i)cats[size_t(i)].setToggleState(i==shownCat,dontSendNotification);
-        patches.clear(dontSendNotification);patches.addSectionHeading("Styles");
-        for(int i=1;i<=instinct::stylesPerCategory;++i)patches.addItem(instinct::styleAt(shownCat,i).name,23+i);
-        patches.addSectionHeading("Classics");
-        for(int i=1;i<=3;++i)patches.addItem(instinct::classicAt(shownCat,i).name,20+i);
-        patches.addSectionHeading("Originals");
-        for(int i=0;i<20;++i)patches.addItem(InstinctProcessor::patchName(shownCat,i),i+1);
+        patches.clear(dontSendNotification);
+        for(int i=0;i<instinct::curatedCount;++i)patches.addItem(instinct::curatedInfo(shownCat,i).name,i+1);
+        if(idx<0){
+            String name=p.style?String(instinct::styleAt(p.category,p.style).name):p.classic?String(instinct::classicAt(p.category,p.classic).name):InstinctProcessor::patchName(p.category,p.index);
+            patches.addSeparator();patches.addItem("Project: "+name,100);patches.setSelectedId(100,dontSendNotification);
+            patches.setTooltip("Existing project sound; choose a classic to explore");
+        }else{
+            patches.setSelectedId(idx+1,dontSendNotification);patches.setTooltip(instinct::curatedInfo(shownCat,idx).description);
+        }
+        auto anchor=instinct::factorySlot(p.category,slot);
+        for(int i=0;i<2;++i)knobs[i].setDoubleClickReturnValue(true,instinct::dialValue(anchor,i));
     }
-    if(shownPatch!=item){shownPatch=item;patches.setSelectedId(item,dontSendNotification);
-        patches.setTooltip(p.style?String(instinct::styleAt(p.category,p.style).description):p.classic?String(instinct::classicAt(p.category,p.classic).description):"Choose a sound");}
-    for(int i=0;i<4;++i){
-        if(!dragging[i])knobs[i].setValue(p.m[instinct::macroPrimary[i]],dontSendNotification);
-        labels[i].setText(String(instinct::soundMacroNames[i])+"  "+String(roundToInt(knobs[i].getValue()*100))+"%"+(locks[i]?"  *":""),dontSendNotification);
+    for(int i=0;i<2;++i){
+        if(!dragging[i])knobs[i].setValue(instinct::dialValue(p,i),dontSendNotification);
+        values[i].setText(String(roundToInt(knobs[i].getValue()*100))+"%",dontSendNotification);
     }
     undo.setEnabled(!history.empty());
 }
@@ -180,73 +164,57 @@ void InstinctEditor::timerCallback(){
     if(blinkStart>=0){
         auto t=(Time::getMillisecondCounterHiRes()-blinkStart)/270.;
         style.blink=t>=1?0.f:float(std::sin(MathConstants<double>::pi*t));
-        knobs[0].repaint();knobs[1].repaint();
-        if(t>=1)blinkStart=-1;
+        knobs[0].repaint();knobs[1].repaint();if(t>=1)blinkStart=-1;
     }
 }
 void InstinctEditor::paint(Graphics& g){
     g.fillAll(bg);
-    g.setColour(ink);auto brand=type(29,true);brand.setExtraKerningFactor(.055f);g.setFont(brand);
-    g.drawText("INSTINCT",header.getX()+9,header.getY(),235,header.getHeight(),Justification::centredLeft);
-    g.setColour(accent);g.fillRect(header.getX(),header.getCentreY()-14,3,28);
-    // One uninterrupted paper surface; the portrait is the functional heart.
+    g.setColour(ink);auto brand=type(39,true);brand.setExtraKerningFactor(.06f);g.setFont(brand);
+    g.drawText("SEPPO",header.getX()+10,header.getY()-1,199,44,Justification::centredLeft);
+    g.setColour(accent);g.fillRect(header.getX(),header.getY()+7,4,36);
+    g.setColour(muted);g.setFont(type(11,true));g.drawText("CLASSIC SYNTH",header.getX()+12,header.getY()+41,190,17,Justification::centredLeft);
+    // Graphic print occupying the whole sheet; slight crop, thoughtful edge blend.
     g.setColour(paper);g.fillRect(hero);
     if(mascot.isValid()){
+        Graphics::ScopedSaveState save(g);g.reduceClipRegion(hero);
         g.drawImage(mascot,artwork.toFloat(),RectanglePlacement::centred|RectanglePlacement::fillDestination);
-        // Seamless ink-on-paper edges, without another card or photo frame.
-        const float blend=std::max(6.f,artwork.getWidth()*.045f);
-        auto edge=artwork.toFloat();
+        auto edge=artwork.toFloat();const float blend=std::max(8.f,edge.getWidth()*.06f);
         g.setGradientFill(ColourGradient(paper,edge.getX(),0,paper.withAlpha(0.f),edge.getX()+blend,0,false));
         g.fillRect(Rectangle<float>(edge.getX(),edge.getY(),blend,edge.getHeight()));
         g.setGradientFill(ColourGradient(paper.withAlpha(0.f),edge.getRight()-blend,0,paper,edge.getRight(),0,false));
         g.fillRect(Rectangle<float>(edge.getRight()-blend,edge.getY(),blend,edge.getHeight()));
     }
-    const char* descriptor[]={"Warm  /  Bright","Still  /  Alive","Soft  /  Punchy","Dry  /  Spacious"};
-    for(int i=0;i<4;++i){
-        auto l=callout[i];auto k=knobs[i].getBounds();bool right=i%2;
+    const char* descriptors[]={"WARM / BRIGHT","DRY / SPACE"};
+    for(int i=0;i<2;++i){
+        auto l=callout[i],k=knobs[i].getBounds();bool right=i==1;
+        auto just=right?Justification::centredRight:Justification::centredLeft;
         float y=float(k.getCentreY());float x1=float(right?l.getX()-5:l.getRight()+5);
-        float x2=float(right?k.getRight()-3:k.getX()+3);
-        g.setColour(printInk.withAlpha(.57f));g.drawLine(x1,y,x2,y,1.f);
-        g.setColour(accent.darker(.20f));g.fillEllipse(x1-2.f,y-2.f,4.f,4.f);
-        g.setColour(printInk.withAlpha(.75f));g.setFont(type(12));
-        g.drawText(descriptor[i],l.translated(0,l.getHeight()+5),right?Justification::centredRight:Justification::centredLeft);
+        float x2=float(right?k.getRight()-4:k.getX()+4);
+        g.setColour(printInk.withAlpha(.52f));g.drawLine(x1,y,x2,y,1.f);
+        g.setColour(accent.darker(.24f));g.fillEllipse(x1-2.f,y-2.f,4,4);
+        g.setColour(printInk);g.setFont(type(14,true));g.drawText(String(instinct::dialNames[i]).toUpperCase(),l.translated(0,-22).withHeight(20),just);
+        g.setColour(printInk.withAlpha(.78f));g.setFont(type(10,true));g.drawFittedText(descriptors[i],l.translated(0,39).withHeight(19),just,1);
     }
-    g.setColour(printInk.withAlpha(.62f));g.setFont(type(11));
-    int hintW=std::max(96,artwork.getX()-hero.getX()-22);
-    g.drawFittedText("Drag eyes & collar.\nClick nose to generate.",{hero.getX()+12,hero.getY()+8,hintW,39},Justification::topLeft,3);
-    // Compact sound activity meter, no waveform panel taking space from the artwork.
-    auto s=screen.reduced(6,4);g.setColour(muted);g.setFont(type(10,true));
-    g.drawText("OUTPUT",s.removeFromTop(13),Justification::centredLeft);
+    // A single, useful interaction hint and a minimal audio meter.
+    g.setColour(printInk.withAlpha(.8f));g.setFont(type(11));
+    g.drawFittedText("Drag eyes.\nTap nose.",Rectangle<int>(hero.getX()+10,hero.getBottom()-42,std::max(70,artwork.getX()-hero.getX()-18),34),Justification::bottomLeft,2);
+    auto s=screen.reduced(7,6);g.setColour(muted);g.setFont(type(10,true));g.drawText("OUTPUT",s.removeFromTop(15),Justification::centredLeft);
     auto meter=s.removeFromTop(5).toFloat();g.setColour(line);g.fillRect(meter);
     g.setColour(accent);g.fillRect(meter.withWidth(meter.getWidth()*std::sqrt(jlimit(0.f,1.f,proc.peak.load()))));
-    auto plot=s.withTrimmedTop(4);Path trace;int head=proc.scopeHead.load(std::memory_order_acquire);
-    for(int i=0;i<int(proc.scope.size());++i){
-        float v=proc.scope[size_t((head+i)%int(proc.scope.size()))].load(std::memory_order_relaxed);
-        float px=plot.getX()+plot.getWidth()*float(i)/float(proc.scope.size()-1),y=float(plot.getCentreY())-jlimit(-1.f,1.f,v*2.f)*plot.getHeight()*.47f;
-        if(!i)trace.startNewSubPath(px,y);else trace.lineTo(px,y);
-    }
-    g.setColour(paper.withAlpha(.7f));g.strokePath(trace,PathStrokeType(1.f));
 }
 void InstinctEditor::resized(){
     auto a=getLocalBounds().reduced(12);
-    header=a.removeFromTop(50);auto h=header.reduced(3,8);auto patchControls=h.removeFromRight(std::min(440,h.getWidth()-250));
-    previous.setBounds(patchControls.removeFromLeft(35));patchControls.removeFromLeft(5);next.setBounds(patchControls.removeFromRight(35));patchControls.removeFromRight(5);patches.setBounds(patchControls);
-    a.removeFromTop(5);auto nav=a.removeFromTop(32);
+    header=a.removeFromTop(62);auto h=header.reduced(3,14);auto patchControls=h.removeFromRight(std::min(400,h.getWidth()-205));
+    previous.setBounds(patchControls.removeFromLeft(34));patchControls.removeFromLeft(5);next.setBounds(patchControls.removeFromRight(34));patchControls.removeFromRight(5);patches.setBounds(patchControls);
+    a.removeFromTop(3);auto nav=a.removeFromTop(32);
     for(int i=0;i<5;++i){auto segment=nav.removeFromLeft(nav.getWidth()/(5-i));cats[size_t(i)].setBounds(segment.reduced(2,0));}
-    a.removeFromTop(8);auto keys=a.removeFromBottom(64);keyboard.setBounds(keys);
+    a.removeFromTop(8);auto keys=a.removeFromBottom(58);keyboard.setBounds(keys);
     keyboard.setKeyWidth(float(keys.getWidth())/29.f);keyboard.setLowestVisibleKey(36);a.removeFromBottom(8);
-    auto actions=a.removeFromBottom(46);int buttonW=actions.getWidth();
-    screen=actions.removeFromLeft(std::max(84,buttonW/8));
-    actions.removeFromLeft(8);
-    lockMenu.setBounds(actions.removeFromLeft(std::max(65,buttonW/9)).reduced(2,0));
-    undo.setBounds(actions.removeFromLeft(std::max(56,buttonW/10)).reduced(2,0));
-    variation.setBounds(actions.removeFromLeft(actions.getWidth()*38/100).reduced(3,0));generate.setBounds(actions.reduced(3,0));
+    auto actions=a.removeFromBottom(44);screen=actions.removeFromLeft(std::max(90,actions.getWidth()/6));
+    actions.removeFromLeft(8);undo.setBounds(actions.removeFromLeft(83).reduced(2,0));generate.setBounds(actions.reduced(3,0));
     a.removeFromBottom(8);hero=a;
-    auto l=instinct::artworkLayout(hero.getWidth(),hero.getHeight());
+    auto l=instinct::seppoLayout(hero.getWidth(),hero.getHeight());
     auto place=[&](instinct::UIBox b){return Rectangle<int>(hero.getX()+b.x,hero.getY()+b.y,b.w,b.h);};
     artwork=place(l.art);nose.setBounds(place(l.nose));
-    for(int i=0;i<4;++i){
-        knobs[i].setBounds(place(l.knobs[i]));
-        callout[i]=place(l.labels[i]);labels[i].setBounds(callout[i]);
-    }
+    for(int i=0;i<2;++i){knobs[i].setBounds(place(l.knobs[i]));callout[i]=place(l.labels[i]);values[i].setBounds(callout[i]);}
 }
