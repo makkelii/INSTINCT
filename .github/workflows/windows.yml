@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: cmake -S . -B build -A x64
@@ -21,7 +21,7 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Upload plugins
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: INSTINCT-Windows-x64
           path: build/INSTINCT_artefacts/Release/

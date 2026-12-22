@@ -1,0 +1,25 @@
+115 factory presets: PASS; RMS 0.0291558 .. 0.145032; peak 0.261688
+808 Sub: RMS 0.115868; peak 0.513603
+Acid Line: RMS 0.0918829; peak 0.549478
+Mini Bass: RMS 0.101653; peak 0.539082
+West Coast Whistle: RMS 0.15863; peak 0.630605
+Super Saw: RMS 0.110695; peak 0.597743
+Arcade Pulse: RMS 0.156425; peak 0.65393
+FM Electric Piano: RMS 0.0978558; peak 0.413358
+House Organ: RMS 0.132415; peak 0.568528
+Poly Brass: RMS 0.0734086; peak 0.374523
+Vintage Strings: RMS 0.0783795; peak 0.289578
+Analog Dream: RMS 0.0626131; peak 0.22644
+Digital Halo: RMS 0.0875799; peak 0.296815
+FM Bell: RMS 0.140226; peak 0.629563
+Euro Pluck: RMS 0.0523245; peak 0.578505
+Mallet Keys: RMS 0.0799878; peak 0.594644
+Stress 44100 Hz: PASS; peak 0.537224; late tail 0
+Stress 48000 Hz: PASS; peak 0.566302; late tail 0
+Stress 96000 Hz: PASS; peak 0.541973; late tail 0
+Classic high/low MIDI and maximum-macro stress: PASS
+Four performance macros: 2300 mappings + 460 group lock tests PASS
+250 generated/varied sounds: PASS; RMS 0.0504612 .. 0.182676; peak 0.6006
+Sustain/pedal: PASS
+DSP suite elapsed 8.20527 s
+JUCE 8.0.6 syntax check: PASS (PluginProcessor.cpp and PluginEditor.cpp). Windows CI and DAW UI rendering: pending.

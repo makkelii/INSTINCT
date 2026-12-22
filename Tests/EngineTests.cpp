@@ -87,6 +87,38 @@ int main(int argc,char** argv){
         for(int j=0;j<int(rate*.05);++j)stress.add(e.next());
     }
     std::cout<<"Classic high/low MIDI and maximum-macro stress: PASS\n";
+    for(int c=0;c<5;++c)for(int i=0;i<23;++i){
+        auto original=i<20?factory(c,i):factoryClassic(c,i-19);
+        for(int g=0;g<4;++g)for(float val:{0.f,.25f,.5f,.75f,1.f}){
+            auto p=setSoundMacro(original,g,val);
+            check(p.m[macroPrimary[g]]==val,"performance macro value");
+            for(int j=0;j<6;++j){
+                check(p.m[j]>=0&&p.m[j]<=1,"performance macro bounds");
+                if(j!=macroPrimary[g]&&j!=macroSecondary[g])check(p.m[j]==original.m[j],"unrelated macro changed");
+            }
+        }
+        for(int g=0;g<4;++g){
+            std::array<bool,4> groups{};groups[g]=true;
+            auto l=expandLocks(groups);auto p=variation(original,seed,l,true);
+            for(int j=0;j<6;++j)if(l[j])check(p.m[j]==original.m[j],"group lock failed");
+        }
+    }
+    std::cout<<"Four performance macros: 2300 mappings + 460 group lock tests PASS\n";
+    double generatedMin=1,generatedMax=0;float generatedPeak=0;
+    for(int c=0;c<5;++c){
+        auto p=factoryClassic(c,1);std::array<bool,6> locks{};
+        for(int step=0;step<50;++step){
+            p=variation(p,seed,locks,step%3==0);
+            e.setPatch(p);e.prepare(48000);
+            e.noteOn(0,c==0?36:60,.85f);
+            if(c==2||c==3||c==4){e.noteOn(0,63,.80f);e.noteOn(0,67,.83f);}
+            Stats a;for(int j=0;j<24000;++j)a.add(e.next());
+            e.allOff(0);for(int j=0;j<4800;++j)a.add(e.next());
+            check(a.rms()>.001,"inaudible generated sound");
+            generatedMin=std::min(generatedMin,a.rms());generatedMax=std::max(generatedMax,a.rms());generatedPeak=std::max(generatedPeak,a.peak);
+        }
+    }
+    std::cout<<"250 generated/varied sounds: PASS; RMS "<<generatedMin<<" .. "<<generatedMax<<"; peak "<<generatedPeak<<"\n";
     // Isolate MIDI pitch, sustain and release with low FX.
     auto p=factory(0,0);p.m[Space]=0;p.m[Movement]=0;e.setPatch(p);e.prepare(48000);
     e.sustain(0,true);e.noteOn(0,48,1);

@@ -1,7 +1,9 @@
-# INSTINCT v0.2.0 — Classics / Seppo edition
+# INSTINCT v0.3.0 — Four controls
 
 Ensimmäinen alkuperäinen, offline-toimiva syntetisaattoriprojekti Windows x64:lle ja FL Studiolle.
 C++20 · JUCE 8.0.6 · VST3 · Standalone · CMake.
+
+**v0.3.0:** neljä suoritusmakroa: Tone ja Motion ovat Sepon interaktiiviset silmät, Shape ja Space paneelin säätimiä. Silmän aukeaminen seuraa makron arvoa. Generaattori painottaa klassikoita ja pitää Variations-toiminnon lähellä reseptin lähtökohtaa. Alkuperäiset 11 VST3-parametria ja niiden ID:t säilyvät.
 
 **v0.2.0:** 15 käsin määriteltyä klassikkosoundia, 100 alkuperäistä soundia, uudistettu muste-/paperi-tyylinen editori ja Seppo-maskotti. Windows-build ajetaan repositoryn Actionsissa. v0.1.0 on rakennettu onnistuneesti ja käyttäjä on kokeillut sitä.
 
@@ -37,7 +39,7 @@ Uuden version lataus: Actions → Windows VST3 → uusin onnistunut ajo → Arti
    Järjestelmä voi pyytää järjestelmänvalvojan oikeutta.
 6. FL Studio: **Options → Manage plugins → Find installed plugins**. Etsi INSTINCT, merkitse suosikiksi ja avaa instrumenttina Channel Rackiin.
 
-Workflow on repositoriossa; v0.2:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
+Workflow on repositoriossa; v0.3:n ajon tila näkyy Actions-välilehdellä. Jos build epäonnistuu, avaa epäonnistuneen vaiheen loki ja lähetä ensimmäinen varsinainen virhe.
 
 ## 2. Kääntäminen omalla Windows-koneella
 
@@ -66,20 +68,16 @@ Valitse Bass, Lead, Keys, Pad tai Pluck. Yläpalkin valikko näyttää kategoria
 
 | Säädin | Toteutus |
 |---|---|
-| Warmth | Särön määrä, tummuus ja oskillaattorin harmoninen koostumus |
-| Brightness | Oskillaattorimorfauksen ja alipäästösuotimen kirkkaus |
-| Movement | Detune, drift, suodatin-LFO, chorus |
-| Texture | Särö, kohina, vaihemodulaatio |
-| Space | Chorus, temposynkattu ping-pong-delay ja algoritminen reverb |
-| Punch | Attack, decay, sustain, release sekä suotimen transientti |
-| Output | Lähtötaso (ei dB-asteikko) |
-| Glide | Portaattoman äänenkorkeuden siirtymän määrä |
+| Tone (vasen silmä) | Brightness + käänteisesti Warmth, tummasta ja pehmeästä kirkkaaseen |
+| Motion (oikea silmä) | Movement + maltillisesti Texture, staattisesta elävään |
+| Shape | Punch: envelope, iskevyys ja transientti |
+| Space | Tilavaikutelma, chorus, delay ja reverb |
 
-- **Generate**: valitsee eri reseptin nykyisestä kategoriasta ja muuntelee sen makroja rajatusti.
-- **Variation**: pitää reseptin samana ja tekee maltillisia muutoksia makroihin.
-- **Lock**: säilyttää yksittäisen makron arvon Generate-/Variation-toiminnossa. Se ei lukitse makron taustalla olevan DSP-reseptin jokaista ominaisuutta.
-- **Undo**: palauttaa viimeksi generaattorilla tai presetin/kategorian valinnalla tehdyn muutoksen (enintään 64 askelta editorin ollessa auki). Ei korvaa DAW:n automaatiota tai tavallisten nuppien undo-toimintoa.
-- Projektin tallennus palauttaa kaikki 11 plugin-parametria. Preset-resepti syntyy kategoriasta ja indeksistä.
+- Silmiä säädetään hiirellä vetämällä, kuten tavallista rotary-säädintä. Kaksiklikkaus palauttaa keskiasentoon.
+- **Generate** valitsee eri reseptin nykyisestä kategoriasta. Klassikot saavat suuremman painoarvon. **Variation** pitää reseptin samana ja muuntelee sen neljää musiikillista makroa reseptikohtaisissa rajoissa. Toistuva arpominen ei aja arvoja järjestelmällisesti ääripäihin.
+- **Locks** avaa neljän makron lukitusvalikon; lukitus säilyttää makron ohjaamien raakaparametrien arvot. Reseptin vaihto voi silti vaikuttaa soundin luonteeseen.
+- **Undo** palauttaa viimeksi tehdyn preset-, generaattori- tai makromuutoksen (64 askelta editorin ollessa auki).
+- Kaikki 11 vanhaa host-parametria säilyvät. Output ja Glide ovat edelleen DAW:n automaatioparametreina, vaikka niitä ei näytetä editorissa. Tone ja Motion ovat suhteellisia makroja: myös aiemmat manuaaliset asetukset säilyvät. Projektitallennuksen yhteensopivuus oikeissa FL-projekteissa on vielä varmistettava.
 - Muutetut presetit eivät vielä muodosta erillistä käyttäjäpreset-pankkia. Lukot ja undo-historia eivät tallennu projektiin.
 
 100 alkuperäistä tehdaslähtösoundia (5 × 20) on luotu viidestä suunnitellusta reseptiperheestä deterministisillä variaatioilla; ne eivät ole 100 erikseen korvakuulolla viimeisteltyä preset-tiedostoa. Lisäksi 15 klassikkosoundia on määritelty erillisin DSP-reseptein. Generaattori on sääntöpohjainen, ei neuroverkko, eikä vaadi verkkoyhteyttä.
@@ -159,7 +157,7 @@ WAV-esimerkissä kuuluu viisi 5 sekunnin jaksoa järjestyksessä Bass, Lead, Key
 
 ### Rajat / seuraava kehityskierros
 
-v0.2:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.2 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
+v0.3:n Windows-buildin, FL Studio -testin ja GUI:n visuaalisen renderöintitarkastuksen tila varmistetaan uusimmasta Actions-ajosta ja käyttäjän DAW-testistä. Ei vielä mitattua DAW-latenssia/CPU-kuormaa, käyttäjäpreset-kirjastoa, preset-morphia, ulkoisen wavetablen tuontia, täyttä FM-matriisia eikä monofonista legato-tilaa. Glide toimii nykyisessä polyfonisessa toteutuksessa kanavan edellisestä nuotista. Mipmapped taulukot rajoittavat staattisten oskillaattorien harmonisia; vaihemodulaatio ja saturaatio voivat silti aiheuttaa aliasointia, eikä v0.3 sisällä oversamplingia. Gain-kompensaatio on heuristinen, ei loudness-normitus. Voice stealingin lyhyt pehmennys ei takaa kaikissa tilanteissa täysin naksutonta toimintaa. Makrojen ja preset-reseptien valinnassa painotetaan modernia hiphop-, trap-, pop- ja R&B-tuotantoa. Lopullinen äänenlaatu ja käyttöliittymä on arvioitava korvalla ja oikeassa DAW:ssa.
 
 ## 6. Lisenssi ja julkaisu
 

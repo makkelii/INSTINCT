@@ -92,15 +92,57 @@ inline Patch factory(int category,int index) {
     p.glide=p.category==0?.08f:p.category==1?.11f:0.f;
     return p;
 }
+// Four performance macros, mapped to the original six automatable parameters.
+enum SoundMacro { Tone, Motion, Shape, Room, SoundMacroCount };
+inline constexpr std::array<int,4> macroPrimary{Brightness,Movement,Punch,Space};
+inline constexpr std::array<int,4> macroSecondary{Warmth,Texture,-1,-1};
+inline constexpr std::array<const char*,4> soundMacroNames{"Tone","Motion","Shape","Space"};
+inline Patch setSoundMacro(Patch p,int group,float value) {
+    group=std::clamp(group,0,3);value=clip(value);
+    int primary=macroPrimary[group],secondary=macroSecondary[group];
+    float delta=value-p.m[primary];
+    p.m[primary]=value;
+    if(secondary>=0) {
+        float coupling=group==Tone?-.42f:(p.category==0?.18f:.34f);
+        p.m[secondary]=clip(p.m[secondary]+delta*coupling);
+    }
+    return p;
+}
+inline std::array<bool,6> expandLocks(const std::array<bool,4>& l) {
+    std::array<bool,6> out{};
+    for(int g=0;g<4;++g)if(l[g]) {
+        out[macroPrimary[g]]=true;
+        if(macroSecondary[g]>=0)out[macroSecondary[g]]=true;
+    }
+    return out;
+}
 inline Patch variation(Patch p,uint32_t& seed,const std::array<bool,6>& locked,bool fresh) {
     auto n=p;
     if(fresh) {
-        const int old=p.classic?19+p.classic:p.index;
-        int choice=(old+1+int(rand01(seed)*22))%23;
-        n=choice<20?factory(p.category,choice):factoryClassic(p.category,choice-19);
+        // Bias toward the independently designed Classics instead of unrestricted noise.
+        if(rand01(seed)<.48f){
+            int i=1+int(rand01(seed)*3);
+            if(i==p.classic)i=i%3+1;
+            n=factoryClassic(p.category,i);
+        } else {
+            int i=int(rand01(seed)*20);
+            if(!p.classic&&i==p.index)i=(i+1)%20;
+            n=factory(p.category,i);
+        }
     }
-    n.gain=p.gain; if(!fresh) n.glide=p.glide;
-    for(int i=0;i<6;++i) n.m[i]=locked[i]?p.m[i]:clip(n.m[i]+(rand01(seed)-.5f)*(fresh?.12f:.22f),.02f,.98f);
+    n.gain=p.gain; if(!fresh)n.glide=p.glide;
+    const auto anchor=n.classic?factoryClassic(n.category,n.classic):factory(n.category,n.index);
+    for(int g=0;g<4;++g){
+        int i=macroPrimary[g];float base=anchor.m[i],cur=n.m[i];
+        // An anchored excursion prevents repeatedly generated variations drifting to extremes.
+        float radius=n.category==0&&g==Room?.13f:.29f;
+        float low=std::min(cur,clip(base-radius)),high=std::max(cur,clip(base+radius));
+        float amount=fresh?.18f:.30f;
+        if(g==Room&&n.category==0)amount*=.55f;
+        float val=clip(cur+(rand01(seed)-.5f)*amount,low,high);
+        n=setSoundMacro(n,g,val);
+    }
+    for(int i=0;i<6;++i)if(locked[i])n.m[i]=p.m[i];
     return n;
 }
 struct Tables {
