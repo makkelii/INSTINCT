@@ -1,4 +1,4 @@
-# SEPPO v0.8.0 — Classic synth
+# SEPPO v0.9.0 — Classic synth
 
 Formerly INSTINCT. SEPPO is a three-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
 
@@ -21,7 +21,7 @@ These are original synthesized interpretations of familiar instrument types, not
 
 - **Tone** (left eye) — wide but bounded preset-specific tonal range. Sine bass adds upper harmonics without changing the note, string models alter pick excitation and damping, drawbars and mallets alter upper partials, other synths alter their filter and waveform.
 - **Space** (right eye) — preset-specific width, echo and room sends. 808 and Reese use predominantly upper-harmonic stereo width; fingerstyle bass uses DI-to-room; lead and pluck use more echo; keys and pads use chorus and room. Bass sends and stereo side are high-passed around 145 Hz, reducing low-frequency side energy rather than making a perfect brick-wall mono crossover.
-- **Grit** (nose) — bounded parallel asymmetrical saturation with DC blocking and level compensation, from warm bark to crunch. 808 and pulse sounds have additional harmonics for an audible change even if the preset is already saturated. The muzzle lifts and narrows, wrinkles appear and the eyes squint with eased 60 Hz timer animation. Automation drives the expression too.
+- **Grit** (nose) — bounded parallel asymmetrical saturation with DC blocking and level compensation, from warm bark to crunch. 808 and pulse sounds have additional harmonics for an audible change even if the preset is already saturated. The nose keeps its mass while the bridge wrinkles, cheeks bunch, the upper lip curls and two teeth become visible. Eased 60 Hz local keyframe morph follows automation.
 - **Discover a classic** — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
 - **Undo** — restores previous preset or control adjustment. Double-click any control to reset that control to its preset default.
 - All 12 existing host parameter IDs are retained and Grit is added with a zero default for previous states. Updated DSP and macro ranges change the sound of older sessions; keep the version used for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
@@ -75,6 +75,12 @@ These references support design choices, not a claim of exact emulation. Musical
 
 ## v0.8 performance revision
 
-The 30-preset roster and 13 host parameter IDs are unchanged. Tone, Space and Grit use widened but bounded, instrument-aware responses. Space is processed as a separate effect send, with distinct profiles for bass width, acoustic room, lead/pluck echo and pad depth. Tests measure the waveform residual after optimal level matching (not a subjective listening score); separate bounds reject controls that behave only as gain changes. A low-frequency side/mid check measures stereo leakage on the 808 at maximum Space. The animation uses an eased inverse image warp with 96 quantized poses and bilinear pixel sampling on the UI thread, not in the audio callback. The portrait is the existing approved artwork; no new art is distributed.
+The 30-preset roster and 13 host parameter IDs are unchanged. Tone, Space and Grit use widened but bounded, instrument-aware responses. Space is processed as a separate effect send, with distinct profiles for bass width, acoustic room, lead/pluck echo and pad depth. Tests measure the waveform residual after optimal level matching (not a subjective listening score); separate bounds reject controls that behave only as gain changes. A low-frequency side/mid check measures stereo leakage on the 808 at maximum Space. The v0.8 animation used an eased inverse image warp; v0.9 replaces it with registered neutral and snarl illustration keyframes. The original neutral portrait remains unchanged.
 
 The new sound is not bit-compatible with previous versions. Windows visual/host and subjective listening checks remain necessary.
+
+## v0.9 muzzle-expression artwork
+
+The new raised-lip keyframe is an original local edit of the already approved SEPPO portrait, inspired by the descriptive anatomy of DogFACS AU109+110 (nasal bridge wrinkles and dorsal movement of the nose/upper lip). Sources: [DogFACS](https://animalfacs.github.io/DogFACS/), [Waller et al., 2013](https://doi.org/10.1371/journal.pone.0082686), [ASPCA canine body language](https://www.aspcapro.org/resource/canine-body-language-tips). The keyframe is expressive artwork, not a clinical interpretation of canine emotion.
+
+The editor composites a feathered local muzzle mask, with mild separate upper-lip/bridge registration and earlier wrinkle reveal. At Grit=0 the original portrait is unchanged; at Grit=100 the new raised-lip illustration is visible. The outside region, collar, ears, and eyes are preserved; the previous vector wrinkle overlays and nose-shrinking warp are removed. A standalone C++ renderer using the identical morph geometry was visually inspected at 0, 33, 66, and 100 percent. The full JUCE editor and FL Studio still require host testing. DSP and host parameter mappings are unchanged from v0.8.

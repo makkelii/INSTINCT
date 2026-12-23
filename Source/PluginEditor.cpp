@@ -51,7 +51,7 @@ void InstinctEditor::Style::drawRotarySlider(Graphics& g,int x,int y,int w,int h
 
     if(eye){
         // The illustration itself is the control surface; the eyelid changes with tone/motion.
-        float open=(.20f+.80f*pos)*(1-blink)*(1-.52f*scrunch);
+        float open=(.20f+.80f*pos)*(1-blink)*(1-.24f*scrunch);
         const float ew=rad*.78f,eh=rad*.61f;
         auto e=Rectangle<float>(ew,eh).withCentre(c);
         Path eyeShape;eyeShape.addEllipse(e);
@@ -78,6 +78,8 @@ InstinctEditor::InstinctEditor(InstinctProcessor& p):AudioProcessorEditor(p),pro
     setLookAndFeel(&style);
     mascot=ImageCache::getFromMemory(BinaryData::seppo_jpg,BinaryData::seppo_jpgSize);
     if(mascot.isValid())mascot=mascot.rescaled(360,360,Graphics::highResamplingQuality);
+    raisedMuzzle=ImageCache::getFromMemory(BinaryData::seppo_snarl_jpg,BinaryData::seppo_snarl_jpgSize);
+    if(raisedMuzzle.isValid())raisedMuzzle=raisedMuzzle.rescaled(360,360,Graphics::highResamplingQuality);
     seed=uint32_t(Random::getSystemRandom().nextInt())|1u;
     for(int i=0;i<5;++i){
         auto& b=cats[size_t(i)];b.setButtonText(instinct::categories[size_t(i)]);b.setComponentID("category");b.setColour(TextButton::textColourOnId,paper);addAndMakeVisible(b);
@@ -180,21 +182,27 @@ void InstinctEditor::timerCallback(){
 }
 void InstinctEditor::updateScrunch(float amount){
     int step=roundToInt(jlimit(0.f,1.f,amount)*96.f);
-    if(step==lastScrunch || !mascot.isValid())return;
+    if(step==lastScrunch || !mascot.isValid() || !raisedMuzzle.isValid())return;
     lastScrunch=step;
     if(step==0){scrunched=Image{};repaint(hero);return;}
     float a=step/96.f;
     scrunched=mascot.createCopy();
-    // Inverse warp of the printed muzzle; smooth falloff leaves the rest of the illustration intact.
+    // Two actual illustrated facial poses, with local geometric registration
+    // and feathering. At zero Grit the original illustration is byte-identical.
     Image::BitmapData src(mascot,Image::BitmapData::readOnly);
+    Image::BitmapData raised(raisedMuzzle,Image::BitmapData::readOnly);
     Image::BitmapData dst(scrunched,Image::BitmapData::readWrite);
-    for(int y=133;y<254;++y)for(int x=134;x<269;++x){
-        auto point=instinct::muzzleWarp(float(x),float(y),a);
-        float sx=point.x,sy=point.y;
-        int ix=int(sx),iy=int(sy);float fx=sx-ix,fy=sy-iy;
-        auto top=src.getPixelColour(ix,iy).interpolatedWith(src.getPixelColour(ix+1,iy),fx);
-        auto bot=src.getPixelColour(ix,iy+1).interpolatedWith(src.getPixelColour(ix+1,iy+1),fx);
-        dst.setPixelColour(x,y,top.interpolatedWith(bot,fy));
+    auto sample=[](const Image::BitmapData& bitmap,instinct::MuzzlePoint p){
+        int ix=std::clamp(int(p.x),0,358),iy=std::clamp(int(p.y),0,358);
+        float fx=std::clamp(p.x-ix,0.f,1.f),fy=std::clamp(p.y-iy,0.f,1.f);
+        auto top=bitmap.getPixelColour(ix,iy).interpolatedWith(bitmap.getPixelColour(ix+1,iy),fx);
+        auto bot=bitmap.getPixelColour(ix,iy+1).interpolatedWith(bitmap.getPixelColour(ix+1,iy+1),fx);
+        return top.interpolatedWith(bot,fy);
+    };
+    for(int y=124;y<270;++y)for(int x=126;x<282;++x){
+        auto pose=instinct::muzzleMorph(float(x),float(y),a);
+        if(pose.blend<=0.f)continue;
+        dst.setPixelColour(x,y,sample(src,pose.neutral).interpolatedWith(sample(raised,pose.raised),pose.blend));
     }
     repaint(hero);
 }
@@ -214,17 +222,6 @@ void InstinctEditor::paint(Graphics& g){
         g.fillRect(Rectangle<float>(edge.getX(),edge.getY(),blend,edge.getHeight()));
         g.setGradientFill(ColourGradient(paper.withAlpha(0.f),edge.getRight()-blend,0,paper,edge.getRight(),0,false));
         g.fillRect(Rectangle<float>(edge.getRight()-blend,edge.getY(),blend,edge.getHeight()));
-    }
-    if(lastScrunch>0){
-        auto a=artwork.toFloat();float z=a.getWidth()/360.f,amount=lastScrunch/96.f;
-        Graphics::ScopedSaveState save(g);g.reduceClipRegion(hero);
-        g.setColour(printInk.withAlpha(amount*.52f));
-        for(int i=0;i<3;++i){
-            float y=a.getY()+(164.f-i*5.f)*z;float x=a.getX()+201.f*z;
-            Path crease;crease.startNewSubPath(x-(15-i*3)*z,y+3*z);
-            crease.quadraticTo(x,y-(3+amount*3)*z,x+(15-i*3)*z,y+3*z);
-            g.strokePath(crease,PathStrokeType(z*.9f));
-        }
     }
     auto patch=proc.getPatch();
     // Fine paper frame, with clean labels instead of oversized generic knobs.

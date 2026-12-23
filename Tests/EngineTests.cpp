@@ -82,12 +82,18 @@ int main(int argc,char** argv){
     check(pose>.99f,"scrunch attack does not finish");
     for(int i=0;i<80;i++){float prev=pose;pose=expressionStep(pose,0,1.f/60);check(pose<=prev&&pose>=0,"scrunch return");}
     check(pose<.005f,"scrunch return does not finish");
-    for(float a:{0.f,.25f,.5f,.75f,1.f})for(int y=133;y<254;y++)for(int x=134;x<269;x++){
-        auto p=muzzleWarp(x,y,a);check(p.x>=0&&p.x<359&&p.y>=0&&p.y<359,"warp source bounds");
-        if(a==0)check(p.x==x&&p.y==y,"neutral mesh differs");
+    for(float a:{0.f,.25f,.5f,.75f,1.f})for(int y=0;y<360;y++)for(int x=0;x<360;x++){
+        auto p=muzzleMorph(x,y,a);
+        check(p.blend>=0&&p.blend<=1,"morph blend bounds");
+        for(auto q:{p.neutral,p.raised})check(q.x>=0&&q.x<=359&&q.y>=0&&q.y<=359,"morph source bounds");
+        if(a==0)check(p.blend==0&&p.neutral.x==x&&p.neutral.y==y,"neutral image changes");
+        if(x<126||x>=282||y<124||y>=270)check(p.blend==0,"morph outside muzzle");
+        if(a==1)check(p.raised.x==x&&p.raised.y==y,"final pose not registered");
     }
-    check(muzzleWarp(201,193,1).y-muzzleWarp(201,193,0).y>=20,"scrunch visibly moves nose");
-    std::cout<<"Nose morph: bounded coordinates and eased attack/return PASS\n";
+    check(muzzleMorph(201,193,1).blend>.99f,"full nose keyframe invisible");
+    check(muzzleMorph(201,225,1).blend>.99f,"raised lip keyframe invisible");
+    check(muzzleMorph(201,150,.25f).blend>muzzleMorph(201,225,.25f).blend,"wrinkles should precede lip reveal");
+    std::cout<<"Nose morph: registered neutral/raised lip keyframes, feathered local mask and easing PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
