@@ -7,6 +7,7 @@
 #include <fstream>
 #include <string>
 #include <chrono>
+#include <memory>
 using namespace instinct;
 void check(bool b,const char* m){if(!b){std::cerr<<"FAIL: "<<m<<'\n';std::exit(1);}}
 struct Stats {double energy=0;float peak=0;int samples=0;void add(Stereo x){
@@ -102,7 +103,9 @@ int main(int argc,char** argv){
     check(faceRig(201,193,1).skin.y>201,"nose not lifted");
     check(faceRig(204,222,1).opening>.99f,"mouth not revealed");
     std::cout<<"Face rig: skin displacement, nose width, monotonic mouth aperture and easing PASS\n";
-    Engine e;uint32_t seed=1234567;
+    // Engine owns a large wavetable. Keep test instances off the thread stack:
+    // MSVC may reserve distinct stack slots for all scoped variables in main.
+    auto engine=std::make_unique<Engine>();auto& e=*engine;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
         auto patch=factorySlot(c,p);auto other=factorySlot(c,p);check(patch.m==other.m,"deterministic preset");
@@ -231,7 +234,8 @@ int main(int argc,char** argv){
     // Level-independent A/B test, same phase/random seed, all preset and knob endpoints.
     // Residual after optimal level matching must be nontrivial, rather than a volume-only change.
     {
-        Engine a,b;double minShape[3]{1,1,1},minRatio=100,maxRatio=0;int comparisons=0;
+        auto engineA=std::make_unique<Engine>(),engineB=std::make_unique<Engine>();
+        auto& a=*engineA;auto& b=*engineB;double minShape[3]{1,1,1},minRatio=100,maxRatio=0;int comparisons=0;
         for(int cat=0;cat<5;++cat)for(int i=0;i<curatedCount;++i)for(int dial=0;dial<3;++dial){
             auto p=curatedPreset(cat,i);
             a.setPatch(setCuratedDial(p,dial,0));b.setPatch(setCuratedDial(p,dial,1));
@@ -263,7 +267,8 @@ int main(int argc,char** argv){
     }
     // A disconnected note must start at its new pitch, rather than glide from a stale note.
     {
-        Engine a,b;auto p=curatedPreset(0,0);p.m[Space]=0;p.grit=0;p.glide=.8f;
+        auto engineA=std::make_unique<Engine>(),engineB=std::make_unique<Engine>();
+        auto& a=*engineA;auto& b=*engineB;auto p=curatedPreset(0,0);p.m[Space]=0;p.grit=0;p.glide=.8f;
         a.setPatch(p);a.prepare(44100);b.setPatch(p);b.prepare(44100);
         a.noteOn(0,36,.85f);for(int j=0;j<8000;++j)a.next();
         a.noteOff(0,36);for(int j=0;j<44100;++j)a.next();
@@ -275,7 +280,8 @@ int main(int argc,char** argv){
     }
     // Controlled A/B with identical deterministic note-on history.
     {
-        Engine dry,dirty;
+        auto engineDry=std::make_unique<Engine>(),engineDirty=std::make_unique<Engine>();
+        auto& dry=*engineDry;auto& dirty=*engineDirty;
         auto p=curatedPreset(0,0);p.m[Space]=0;
         dry.setPatch(p);dry.prepare(48000);p.grit=1;dirty.setPatch(p);dirty.prepare(48000);
         dry.noteOn(0,36,.85f);dirty.noteOn(0,36,.85f);
