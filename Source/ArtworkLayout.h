@@ -76,3 +76,42 @@ inline float expressionStep(float current,float target,float seconds){
     return std::abs(value-target)<.001f?target:value;
 }
 }
+
+namespace instinct {
+// Landscape instrument chassis. All boxes use the same integer geometry as JUCE.
+struct StudioLayout {
+    UIBox header,nav,portrait,controls,description,screen,undo,discover,keys;
+    std::array<UIBox,3> rows,hotspots;
+};
+inline StudioLayout studioLayout(int w,int h) {
+    StudioLayout l;
+    int margin=std::max(14,w/49),gap=std::max(12,w/65);
+    int top=margin,headerH=std::clamp(h/10,48,70),navH=std::clamp(h/19,30,40);
+    l.header={margin,top,w-2*margin,headerH};top+=headerH+8;
+    l.nav={margin,top,w-2*margin,navH};top+=navH+gap;
+    int keyH=std::clamp(h/10,49,76);
+    l.keys={margin,h-margin-keyH,w-2*margin,keyH};
+    int contentH=l.keys.y-top-gap;
+    int artSize=std::min(contentH,int((w-2*margin-gap)*.55f));
+    l.portrait={margin,top+(contentH-artSize)/2,artSize,artSize};
+    l.controls={l.portrait.right()+gap,top,w-margin-l.portrait.right()-gap,contentH};
+    int pad=std::clamp(l.controls.w/22,12,22);
+    UIBox inner{l.controls.x+pad,l.controls.y+pad,l.controls.w-2*pad,l.controls.h-2*pad};
+    int descH=std::clamp(contentH/7,43,66);
+    l.description={inner.x,inner.y,inner.w,descH};
+    int actionH=std::clamp(contentH/9,34,48),meterH=25;
+    l.discover={inner.x+88,inner.bottom()-actionH,inner.w-88,actionH};
+    l.undo={inner.x,inner.bottom()-actionH,78,actionH};
+    l.screen={inner.x,l.undo.y-meterH-8,inner.w,meterH};
+    int rowTop=l.description.bottom()+5,rowH=(l.screen.y-rowTop-6)/3;
+    for(int i=0;i<3;i++) l.rows[i]={inner.x,rowTop+i*rowH,inner.w,rowH};
+    auto centre=[&](float x,float y,int size){
+        return UIBox{l.portrait.x+int(std::lround(x*artSize/360.f))-size/2,
+          l.portrait.y+int(std::lround(y*artSize/360.f))-size/2,size,size};
+    };
+    int size=std::clamp(int(artSize*.19f),53,110);
+    l.hotspots[0]=centre(136,120,size);l.hotspots[1]=centre(239,101,size);
+    l.hotspots[2]=centre(201,194,size);
+    return l;
+}
+}

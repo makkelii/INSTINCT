@@ -1,4 +1,4 @@
-# SEPPO v0.10.0 — Classic synth
+# SEPPO v0.11.0 — Classic synth
 
 Formerly INSTINCT. SEPPO is a three-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
 
@@ -94,3 +94,12 @@ The editor composites a feathered local muzzle mask, with mild separate upper-li
 - FaceRig samples the original skin texture through a continuous inverse deformation; the bridge rises, folds buckle, the nose retains its width, the cheeks and lip move, and a geometrically opening mouth reveals a small cropped texture from the previously approved artwork. Only aperture edges are antialiased; there is no full-portrait or muzzle crossfade.
 - Research: general FM synthesis and short-index-envelope bass design, 808 harmonic saturation for small-speaker translation, and pulse-width modulation and chorus for ensemble pads. These are original recipes and tunings, not downloaded or exactly recreated presets.
 - Local C++20 tests: 945 preset/control combinations, 105 level-matched dial endpoint comparisons, legacy recipes, bass stereo leakage, MIDI pitch behavior, face geometry, and other regression tests passed (see Tests/results-v0.10.txt). A standalone reference renderer was inspected at four Grit positions. Windows/FL Studio and subjective mix-context listening remain to be verified. Existing project sound can change despite unchanged parameter IDs.
+
+
+## v0.11 Studio edition (visual update)
+
+- Original approved portrait restored from its high-resolution source at 720 × 720, with the original collar, markings and silhouette unchanged.
+- Landscape chassis with individually editable Tone, Space and Grit strips mirrored to the portrait hotspots. There are still only three musical parameters; the strips share their values, host gestures and undo history with the eyes/nose. Double-click either control to reset.
+- The eye rig uses a continuous inverse map of the portrait pixels, squeezing the iris between moving upper and lower lids with fixed corners, rather than drawing a flat artificial eyelid. Each eye follows its own macro, with a small Grit squint and occasional blink. The existing geometric muzzle rig is preserved; separate caching prevents eye-only animation from recomputing the muzzle.
+- Responsive layout, preset descriptions, keyboard, and segmented peak meter. The 35 curated sounds and DSP code are unchanged.
+- Local tests cover 53 new layout sizes, eye mapping bounds, neutral identity, monotonic lid motion, and the original DSP and muzzle regressions. Local C++ reference previews checked at four lid positions; the actual JUCE editor and FL Studio require Windows verification.

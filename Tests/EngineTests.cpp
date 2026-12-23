@@ -1,6 +1,7 @@
 #include "Engine.h"
 #include "ArtworkLayout.h"
 #include "FaceRig.h"
+#include "EyeRig.h"
 #include "Curated.h"
 #include <iostream>
 #include <cstdlib>
@@ -78,6 +79,45 @@ int main(int argc,char** argv){
         check(!l.knobs[0].overlaps(l.knobs[1]),"new eyes overlap");
     }
     std::cout<<"273 SEPPO canvas configurations PASS\n";
+    int studioCases=0;
+    for(int w=800;w<=1320;w+=10){
+        int h=w*7/10;auto l=studioLayout(w,h);UIBox canvas{0,0,w,h};
+        for(auto b:{l.header,l.nav,l.portrait,l.controls,l.description,l.screen,l.undo,l.discover,l.keys})
+            check(canvas.contains(b)&&b.w>0&&b.h>0,"studio box bounds");
+        check(l.portrait.w==l.portrait.h&&!l.portrait.overlaps(l.controls)&&!l.controls.overlaps(l.keys),"studio panel geometry");
+        for(int i=0;i<3;i++){
+            check(l.controls.contains(l.rows[i])&&l.rows[i].h>=52,"studio sliders undersized");
+            check(l.portrait.contains(l.hotspots[i]),"studio hotspot outside art");
+            check(!l.rows[i].overlaps(l.description)&&!l.rows[i].overlaps(l.screen),"studio row overlap");
+            for(int j=0;j<i;j++)check(!l.hotspots[i].overlaps(l.hotspots[j])&&!l.rows[i].overlaps(l.rows[j]),"studio control overlap");
+        }
+        studioCases++;
+    }
+    for(int eye=0;eye<2;eye++){
+        auto e=eyeRegions[eye];
+        for(float openness:{.035f,.25f,.5f,.75f,1.f}){
+            for(int y=int(e.y)-30;y<=int(e.y)+30;y++)for(int x=int(e.x)-30;x<=int(e.x)+30;x++){
+                auto p=eyeRig(x,y,eye,openness).skin;
+                check(std::isfinite(p.x)&&std::isfinite(p.y)&&p.x>=0&&p.x<=359&&p.y>=0&&p.y<=359,"eye rig source bounds");
+                if(openness==1||std::abs(x-e.x)>28||std::abs(y-e.y)>28)
+                    check(p.x==x&&p.y==y,"eye rig neutral or outside changed");
+            }
+        }
+        check(eyeOpenness(0,0,0)<eyeOpenness(1,0,0),"eye openness control");
+        check(eyeOpenness(1,1,0)<.05f,"natural blink closure");
+        check(eyeOpenness(1,0,1)<eyeOpenness(1,0,0),"grit squint coupling");
+        // Source mapping must never fold through itself along the lid travel axis.
+        for(float open:{.035f,.25f,.5f,.75f,1.f}){
+            float previous=-100;
+            for(float q=-23;q<=23;q+=.25f){
+                float c=std::cos(e.angle),s=std::sin(e.angle);
+                auto p=eyeRig(e.x-s*q,e.y+c*q,eye,open).skin;
+                float v=-s*(p.x-e.x)+c*(p.y-e.y);
+                check(v>previous,"eye rig fold or inverted skin");previous=v;
+            }
+        }
+    }
+    std::cout<<studioCases<<" landscape editor sizes and textured lid motion: PASS\n";
     // Animation is stable, monotonic and returns to a neutral portrait.
     float pose=0;
     for(int i=0;i<80;i++){float prev=pose;pose=expressionStep(pose,1,1.f/60);check(pose>=prev&&pose<=1,"scrunch attack");}
