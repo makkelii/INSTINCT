@@ -29,7 +29,7 @@ private:
     std::vector<instinct::Patch> history;
     uint32_t seed=0x5ca7a1u;
     int shownCat=-1,shownPatch=-1;
-    juce::Image mascot, raisedMuzzle, scrunched;
+    juce::Image mascot, mouthTexture, scrunched;
     int lastScrunch=-1;
     float expression=0;
     double lastFrame=0;

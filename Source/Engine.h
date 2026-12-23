@@ -32,7 +32,7 @@ struct Recipe {
     float stringDecay=1.5f,stringDamp=.4f,pick=.3f,bodyMix=.14f;
     float air=0,formant=0,formantMix=0,driveBoost=0,modelGain=1;
     float ensemble=0, gritLimit=.34f;
-    bool exponential=false;
+    bool exponential=false,pwm=false;
 };
 // Original recreations of familiar synthesis techniques; no recordings or samples.
 struct Classic {
@@ -108,7 +108,7 @@ inline constexpr Classic styles[5][stylesPerCategory]={
   {"Pure Sub","Deep clean sine bottom with long sustain",dropping(synth(0,0,0,0,.009f,1.1f,.88f,.18f,2200),4),{.50f,.44f,0,0,0,.35f},.10f},
   {"Crunch 808","Long distorted trap bass with pitch impact",driven(dropping(synth(0,0,0,0,.003f,1.8f,.28f,.22f,3700),28),5.2f,2.15f),{.32f,.74f,.06f,.82f,0,.70f},.19f},
   {"Reese Engine","Beating, wide distorted saw bass",driven(synth(.67f,.67f,.72f,31,.009f,.35f,.86f,.18f,1450,.24f,1.3f,.23f),2.3f,1.50f),{.45f,.65f,.72f,.55f,.09f,.48f},.08f},
-  {"FM Growl","Harmonic FM bass with movement and edge",driven(pmSound(synth(0,.28f,.22f,3,.005f,.34f,.78f,.15f,3400,.32f,1.8f,.19f),.28f,2.01f,1.8f),1.5f,1.42f),{.38f,.64f,.60f,.70f,.10f,.64f},.09f}
+  {"FM Donk","Round UK garage-style FM bass with a short metallic attack",driven(pmSound(synth(0,0,0,0,.003f,.18f,.34f,.09f,2400,.18f,1.25f,0),.35f,2.f,.10f),.65f,1.4f),{.52f,.55f,.04f,.52f,.10f,.76f},.08f}
  },
  {
   {"Silk Mono","Smooth single-voice analog-like lead",vibrato(synth(.30f,.08f,.18f,2,.014f,.28f,.87f,.18f,4100,.12f,.5f),.23f),{.63f,.50f,.33f,.08f,.21f,.45f},.19f},
@@ -137,7 +137,7 @@ inline constexpr Classic styles[5][stylesPerCategory]={
   {"Dark Drone","Dark, weighty two-octave atmospheric pad",octave(synth(.67f,.32f,.42f,14,.86f,1.6f,.87f,2.0f,640,.22f,.15f,.17f),.24f,.5f),{.76f,.28f,.47f,.23f,.69f,.08f},0},
   {"Cinematic Strings","Layered detuned saw ensemble",octave(synth(.67f,.67f,.65f,18,.24f,1.0f,.88f,1.65f,3800,.05f,.32f),.21f,2),{.53f,.61f,.65f,.05f,.68f,.24f},0},
   {"Air Bed","Soft flute-like cloud with audible breath",airy(synth(.08f,.13f,.25f,7,.80f,1.4f,.85f,2.4f,8500),.22f,1700,.18f),{.33f,.70f,.50f,.23f,.80f,.08f},0},
-  {"Dusty VHS","Warm uneven triangle and saw pad",driven(synth(.32f,.67f,.42f,15,.20f,1.5f,.72f,1.20f,2200,.15f,.35f),.4f,1.05f),{.72f,.40f,.82f,.43f,.54f,.24f},0},
+  {"Chorus Pad","Vintage pulse-width movement and chorus",synth(.67f,.67f,.46f,5,.25f,1.5f,.78f,1.20f,2200,.15f,.35f,.13f),{.67f,.46f,.68f,.08f,.48f,.24f},0},
   {"Horizon Brass","Slow-opening bright synth brass pad",synth(.67f,1,.37f,10,.38f,.92f,.85f,1.2f,920,.22f,1.6f,.06f),{.55f,.70f,.33f,.11f,.55f,.28f},0}
  },
  {
@@ -168,9 +168,10 @@ inline Recipe recipe(const Patch& p) {
             if(slot==21){r.resonance=.79f;r.filterEnv=4.2f;r.decay=.19f;r.gritLimit=.78f;}
             if(slot==23){r.pick=.19f;r.bodyMix=.10f;r.gritLimit=.27f;}
             if(slot==29){r.ensemble=.40f;r.detune=18.f;r.gritLimit=.9f;}
+            if(slot==30){r.waveFlex=0;r.resetPhase=true;r.exponential=true;r.gritLimit=.68f;r.pmRatio=2.f;r.pmDecay=.10f;}
         }else if(p.category==1){
             r.gritLimit=.55f;
-            if(slot==21||slot==26){r.ensemble=.78f;r.detune=27.f;r.modelGain=1.28f;}
+            if(slot==21||slot==26){r.ensemble=slot==26?.86f:.78f;r.detune=slot==26?34.f:24.f;r.modelGain=1.28f;if(slot==26){r.octaveBlend=.23f;r.octaveRatio=2.f;}}
             if(slot==20){r.attack=.012f;r.vibrato=.43f;r.gritLimit=.16f;}
             if(slot==24){r.air=.075f;r.gritLimit=.20f;}
         }else if(p.category==2){
@@ -181,12 +182,19 @@ inline Recipe recipe(const Patch& p) {
         }else if(p.category==3){
             r.gritLimit=.22f;
             if(slot==20||slot==21||slot==27){r.ensemble=slot==21?.47f:.66f;r.detune=slot==21?13.f:17.f;r.modelGain=1.25f;}
+            if(slot==29){r.pwm=true;r.waveFlex=.22f;r.modelGain=1.1f;}
         }else if(p.category==4){
             r.gritLimit=.24f;
             if(slot==21){r.ensemble=.40f;r.detune=12.f;}
             if(slot==22){r.model=2;r.pick=.13f;r.pmRatio=3.98f;r.pmDepth=0;r.exponential=true;r.modelGain=1.25f;}
             if(slot==20){r.exponential=true;r.decay=1.15f;}
         }
+        // Level trims measured on representative monophonic notes or three-note chords.
+        // Leave dynamic envelopes intact; do not normalize every note individually.
+        if(p.category==0){if(slot==20)r.modelGain*=.93f;if(slot==28)r.modelGain*=1.24f;if(slot==21)r.modelGain*=1.26f;if(slot==23)r.modelGain*=.85f;if(slot==30)r.modelGain*=1.40f;}
+        if(p.category==1){if(slot==20)r.modelGain*=.82f;if(slot==22)r.modelGain*=.89f;if(slot==30)r.modelGain*=1.10f;}
+        if(p.category==3&&(slot==25||slot==26))r.modelGain*=1.55f;
+        if(p.category==4){if(slot==23)r.modelGain*=.78f;if(slot==28)r.modelGain*=.76f;if(slot==27)r.modelGain*=.87f;}
         return r;
     }
     constexpr Recipe bases[]{
@@ -213,10 +221,13 @@ inline SpaceVoicing spaceVoicing(const Patch& p){
             if(slot==20||slot==28)return {.91f,.02f,.10f,.90f,"Mono / wide harmonics"};
             if(slot==23||slot==24||slot==25||slot==26)return {.28f,.04f,.72f,.80f,"DI / room"};
             if(slot==29)return {1.00f,.03f,.20f,.90f,"Focused / wide"};
+            if(slot==30)return {.27f,.09f,.47f,.75f,"Dry / room"};
             return {.72f,.20f,.27f,.85f,"Dry / stereo"};
-        case 1:return {.30f,.84f,.49f,.95f,"Dry / echo"};
+        case 1:
+            if(slot==21||slot==26)return {.78f,.38f,.48f,.94f,"Focused / wide"};
+            return {.30f,.84f,.49f,.95f,"Dry / echo"};
         case 2:return {.57f,.13f,.64f,.90f,"Dry / room"};
-        case 3:return {.72f,.23f,.90f,1.f,"Near / vast"};
+        case 3:if(slot==29)return {.95f,.10f,.64f,.95f,"Dry / chorus"};return {.72f,.23f,.90f,1.f,"Near / vast"};
         default:return {.27f,.70f,.69f,.95f,"Dry / trails"};
     }
 }
@@ -326,6 +337,7 @@ class Engine {
         Recipe sound{}; int category=2;
         std::array<float,6> stack{};
         float tine=0,tineMod=0,gritL=0,gritR=0,gritDcL=0,gritDcR=0;
+        bool quickRelease=false;float sweepScale=1;
     };
     struct Delay {
         std::vector<float> b; size_t pos=0;
@@ -386,10 +398,20 @@ public:
         if(v->stage){stolenTail.l+=v->lastL;stolenTail.r+=v->lastR;}
         *v={};v->ch=ch;v->note=n;v->age=++clock;v->stage=1;v->held=true;
         v->velocity=std::pow(clip(vel),.65f);v->target=hz(n);
-        v->freq=target.glide>.001f&&lastFreq[ch]>0?lastFreq[ch]:v->target; lastFreq[ch]=v->target;
+        bool legato=false;
+        for(auto& q:voices)if(&q!=v&&q.stage&&q.held&&q.ch==ch)legato=true;
+        v->freq=target.glide>.001f&&lastFreq[ch]>0&&legato?lastFreq[ch]:v->target; lastFreq[ch]=v->target;
         v->phase=rand01(rng); v->left=v->phase;v->right=v->phase;v->sub=v->phase;
         v->mod=rand01(rng);v->lfo=rand01(rng);v->sound=currentRecipe;v->category=target.category;
         v->octave=v->phase;
+        int slot=patchSlot(target);
+        bool mono=target.category==0&&(slot==20||slot==21||slot==22||slot==28||slot==29||slot==30);
+        if(mono){
+            for(auto& q:voices)if(&q!=v&&q.stage&&q.ch==ch){
+                q.held=false;q.sustained=false;q.quickRelease=true;release(q);
+            }
+            if(legato)v->sweepScale=0;
+        }
         if(v->sound.ensemble>0)for(auto& ph:v->stack)ph=rand01(rng);
         if(v->sound.resetPhase) v->phase=v->left=v->right=v->sub=v->mod=v->octave=v->lfo=0;
     }
@@ -416,7 +438,7 @@ public:
             float a=std::max(.003f,r.attack*mix(2.0f,.45f,punch));
             float d=std::max(.035f,r.decay*mix(1.5f,.62f,punch));
             float su=clip(r.sustain*mix(1.18f,.76f,punch));
-            float re=std::max(.025f,r.release*mix(1.6f,.68f,punch));
+            float re=v.quickRelease?.008f:std::max(.025f,r.release*mix(1.6f,.68f,punch));
             if(v.stage==1){v.env+=1/(a*sr);if(v.env>=1){v.env=1;v.stage=2;}}
             else if(v.stage==2){if(r.exponential)v.env=su+(1-su)*std::exp(-std::max(0.f,v.time-a)*4.f/d);else v.env-=(1-su)/(d*sr);if(v.env<=su+.0005f){v.env=su;v.stage=3;}}
             else if(v.stage==3) v.env+=(su-v.env)*smoothing;
@@ -425,7 +447,7 @@ public:
             else v.freq+=(v.target-v.freq)*(1-std::exp(-1/(sr*mix(.008f,.38f,smooth.glide))));
             float lfo=std::sin(v.lfo*2*pi);
             advance(v.lfo,mix(.17f,5.2f,motion)/sr);
-            float sweep=r.pitchDrop*std::exp(-v.time/.025f);
+            float sweep=r.pitchDrop*v.sweepScale*std::exp(-v.time/.025f);
             float vib=r.vibrato*motion*std::min(1.f,v.time/.16f);
             float f=v.freq*std::exp2((bend[v.ch]+lfo*(motion*.10f+vib)+sweep)/12.f);
             f=std::min(f,sr*.20f);
@@ -434,6 +456,7 @@ public:
             // Conservative harmonic limit also leaves room for phase modulation.
             int level=std::clamp(int(std::floor(std::log2(std::max(1.f,sr*.30f/(f*1.04f))))),0,Tables::Levels-1);
             float pm=r.pmDepth*std::exp(-v.time/std::max(.02f,r.pmDecay))*mix(.45f,1.5f,tex)*mix(.4f,1.f,v.velocity);
+            if(v.category==0&&r.pmDepth>.30f&&r.pmRatio==2.f)pm*=mix(.45f,1.35f,bright);
             // Reduce modulation at very high notes to avoid excessive foldback.
             pm*=clip((sr*.38f-f*r.pmRatio)/(sr*.12f));
             float phaseMod=std::sin(v.mod*2*pi)*(r.fm*tex*.20f+pm);
@@ -448,6 +471,14 @@ public:
             }
             if(v.category==1&&r.wave<.06f&&r.vibrato>.25f&&3*f<sr*.37f){
                 c+=.16f*clip((bright-.18f)/.72f)*std::sin(v.phase*6*pi);
+            }
+            if(r.pwm){
+                // Band-limited pulse from two phase-shifted saws; a gentle LFO changes duty cycle.
+                float duty=clip(.43f+lfo*.15f*motion+(bright-.5f)*.13f,.19f,.78f);
+                auto pulse=[&](float ph){
+                    return (tables.read(ph,.6666667f,level)-tables.read(ph+duty,.6666667f,level))*.68f;
+                };
+                c=mix(c,pulse(v.phase),.68f);l=mix(l,pulse(v.left),.68f);rr=mix(rr,pulse(v.right),.68f);
             }
             float sub=std::sin(v.sub*2*pi)*r.sub;
             float oct=std::sin(v.octave*2*pi)*r.octaveBlend;

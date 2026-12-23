@@ -75,28 +75,4 @@ inline float expressionStep(float current,float target,float seconds){
     float value=current+(target-current)*k;
     return std::abs(value-target)<.001f?target:value;
 }
-// Two registered illustrated poses. Keep the nose width nearly constant and move
-// the upper lip independently, rather than contracting the entire snout.
-inline float smoothUnit(float x){x=std::clamp(x,0.f,1.f);return x*x*(3.f-2.f*x);}
-inline float expressionMask(float x,float y){
-    // Leave eyes, ears, collar and background untouched. Feather the muzzle perimeter.
-    return smoothUnit((x-126.f)/22.f)*smoothUnit((282.f-x)/22.f)
-        *smoothUnit((y-124.f)/22.f)*smoothUnit((270.f-y)/20.f);
-}
-struct MuzzleMorph {MuzzlePoint neutral,raised;float blend;};
-inline MuzzleMorph muzzleMorph(float x,float y,float a){
-    a=std::clamp(a,0.f,1.f);
-    float mask=expressionMask(x,y);
-    float bridge=std::exp(-std::pow((y-177.f)/38.f,2.f));
-    float lip=std::exp(-std::pow((y-226.f)/15.f,2.f));
-    // Nose lift is small; lip and cheek lift more prominently. A slight asymmetry
-    // produces a canine upper-lip curl while preserving nose mass.
-    float motion=mask*(3.f*bridge+8.f*lip*(1.f+.15f*std::clamp((x-202.f)/55.f,-1.f,1.f)));
-    float widen=mask*(x-201.f)*.035f*bridge;
-    // Wrinkles emerge a little sooner than the exposed teeth.
-    float detail= y<178.f ? smoothUnit(a*1.25f) : y>214.f ? smoothUnit((a-.08f)/.92f):smoothUnit(a);
-    return {{x-a*widen,y+a*motion},
-            {x+(1-a)*widen,y-(1-a)*motion},
-            mask*detail};
-}
 }

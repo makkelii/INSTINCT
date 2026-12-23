@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "ArtworkLayout.h"
+#include "FaceRig.h"
 #include "Curated.h"
 #include <iostream>
 #include <cstdlib>
@@ -82,18 +83,25 @@ int main(int argc,char** argv){
     check(pose>.99f,"scrunch attack does not finish");
     for(int i=0;i<80;i++){float prev=pose;pose=expressionStep(pose,0,1.f/60);check(pose<=prev&&pose>=0,"scrunch return");}
     check(pose<.005f,"scrunch return does not finish");
-    for(float a:{0.f,.25f,.5f,.75f,1.f})for(int y=0;y<360;y++)for(int x=0;x<360;x++){
-        auto p=muzzleMorph(x,y,a);
-        check(p.blend>=0&&p.blend<=1,"morph blend bounds");
-        for(auto q:{p.neutral,p.raised})check(q.x>=0&&q.x<=359&&q.y>=0&&q.y<=359,"morph source bounds");
-        if(a==0)check(p.blend==0&&p.neutral.x==x&&p.neutral.y==y,"neutral image changes");
-        if(x<126||x>=282||y<124||y>=270)check(p.blend==0,"morph outside muzzle");
-        if(a==1)check(p.raised.x==x&&p.raised.y==y,"final pose not registered");
+    int previousArea=-1;
+    for(float a:{0.f,.25f,.5f,.75f,1.f}){
+        int apertureArea=0;
+        for(int y=0;y<360;y++)for(int x=0;x<360;x++){
+            auto p=faceRig(x,y,a);
+            check(p.opening>=0&&p.opening<=1&&std::isfinite(p.shade),"rig coverage");
+            for(auto q:{p.skin,p.inside})check(q.x>=0&&q.x<=359&&q.y>=0&&q.y<=359,"rig source bounds");
+            if(a==0||x<125||x>=283||y<123||y>=272)check(p.opening==0&&p.skin.x==x&&p.skin.y==y&&p.shade==1,"neutral or outside skin changes");
+            if(p.opening>0)check(p.inside.x>=150&&p.inside.x<259&&p.inside.y>=200&&p.inside.y<249,"mouth texture UV bounds");
+            if(p.opening>.99f)++apertureArea;
+        }
+        check(apertureArea>previousArea,"mouth aperture fails to open geometrically");
+        previousArea=apertureArea;
     }
-    check(muzzleMorph(201,193,1).blend>.99f,"full nose keyframe invisible");
-    check(muzzleMorph(201,225,1).blend>.99f,"raised lip keyframe invisible");
-    check(muzzleMorph(201,150,.25f).blend>muzzleMorph(201,225,.25f).blend,"wrinkles should precede lip reveal");
-    std::cout<<"Nose morph: registered neutral/raised lip keyframes, feathered local mask and easing PASS\n";
+    auto left=faceRig(180,188,1),right=faceRig(230,188,1);
+    check(std::abs((right.skin.x-left.skin.x)-50)<2.f,"nose shrinks");
+    check(faceRig(201,193,1).skin.y>201,"nose not lifted");
+    check(faceRig(204,222,1).opening>.99f,"mouth not revealed");
+    std::cout<<"Face rig: skin displacement, nose width, monotonic mouth aperture and easing PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
@@ -187,11 +195,13 @@ int main(int argc,char** argv){
         check(curatedIndex(anchor)==i,"curated roster duplicate or incorrect slot");
         auto discovered=discover(anchor,seed);
         check(curatedIndex(discovered)>=0&&curatedIndex(discovered)!=i,"discover outside roster");
-        for(int j=0;j<6;++j)check(discovered.m[j]==factorySlot(c,patchSlot(discovered)).m[j],"discover changed preset values");
+        for(int j=0;j<6;++j)check(discovered.m[j]==curatedPreset(c,curatedIndex(discovered)).m[j],"discover changed preset values");
         for(float tone:{0.f,.5f,1.f})for(float space:{0.f,.5f,1.f})for(float grit:{0.f,.5f,1.f}){
             auto p=setCuratedDial(setCuratedDial(setCuratedDial(anchor,0,tone),1,space),2,grit);
             check(std::abs(dialValue(p,2)-grit)<.001f&&p.grit==grit,"grit mapping");
-            check(p.m[Movement]==anchor.m[Movement]&&p.m[Punch]==anchor.m[Punch],"curated envelope or motion changed");
+            bool punchAllowed=(c==0&&patchSlot(p)==30)||(c==4&&patchSlot(p)==21);
+            bool movementAllowed=c==1&&(patchSlot(p)==21||patchSlot(p)==26);
+            check((movementAllowed||p.m[Movement]==anchor.m[Movement])&&(punchAllowed||p.m[Punch]==anchor.m[Punch]),"unrelated envelope or motion changed");
             check(std::abs(dialValue(p,0)-tone)<.001f&&std::abs(dialValue(p,1)-space)<.001f,"curated control inverse");
             check(p.m[Space]<=spaceVoicing(p).maximum+.001f,"space profile bounds");
             e.setPatch(p);e.prepare(44100);int root=c==0?40:60;e.noteOn(0,root,.85f);
@@ -250,6 +260,18 @@ int main(int argc,char** argv){
         double sideRatio=std::sqrt(loS/std::max(1e-12,loM));
         check(sideRatio<.2,"808 low-band side energy too high");
         std::cout<<"808 max Space low-band side/mid RMS ratio: "<<sideRatio<<" PASS\n";
+    }
+    // A disconnected note must start at its new pitch, rather than glide from a stale note.
+    {
+        Engine a,b;auto p=curatedPreset(0,0);p.m[Space]=0;p.grit=0;p.glide=.8f;
+        a.setPatch(p);a.prepare(44100);b.setPatch(p);b.prepare(44100);
+        a.noteOn(0,36,.85f);for(int j=0;j<8000;++j)a.next();
+        a.noteOff(0,36);for(int j=0;j<44100;++j)a.next();
+        a.noteOn(0,48,.85f);b.noteOn(0,48,.85f);
+        double aa=0,bb=0,ab=0;
+        for(int j=0;j<8000;++j){auto x=a.next(),y=b.next();aa+=x.l*x.l;bb+=y.l*y.l;ab+=x.l*y.l;}
+        check(ab/std::sqrt(aa*bb)>.97,"disconnected bass note starts from stale pitch");
+        std::cout<<"808 disconnected note pitch: PASS\n";
     }
     // Controlled A/B with identical deterministic note-on history.
     {

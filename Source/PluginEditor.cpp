@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include <BinaryData.h>
 #include "ArtworkLayout.h"
+#include "FaceRig.h"
 using namespace juce;
 namespace {
 const Colour bg(0xff1a1d1b),panel(0xff252a26),paper(0xffe8ddc4),accent(0xffec6c36),muted(0xffaaa79e),ink(0xfff1ece0),line(0xff46514a);
@@ -78,8 +79,7 @@ InstinctEditor::InstinctEditor(InstinctProcessor& p):AudioProcessorEditor(p),pro
     setLookAndFeel(&style);
     mascot=ImageCache::getFromMemory(BinaryData::seppo_jpg,BinaryData::seppo_jpgSize);
     if(mascot.isValid())mascot=mascot.rescaled(360,360,Graphics::highResamplingQuality);
-    raisedMuzzle=ImageCache::getFromMemory(BinaryData::seppo_snarl_jpg,BinaryData::seppo_snarl_jpgSize);
-    if(raisedMuzzle.isValid())raisedMuzzle=raisedMuzzle.rescaled(360,360,Graphics::highResamplingQuality);
+    mouthTexture=ImageCache::getFromMemory(BinaryData::seppo_mouth_jpg,BinaryData::seppo_mouth_jpgSize);
     seed=uint32_t(Random::getSystemRandom().nextInt())|1u;
     for(int i=0;i<5;++i){
         auto& b=cats[size_t(i)];b.setButtonText(instinct::categories[size_t(i)]);b.setComponentID("category");b.setColour(TextButton::textColourOnId,paper);addAndMakeVisible(b);
@@ -154,7 +154,7 @@ void InstinctEditor::refresh(){
         }else{
             patches.setSelectedId(idx+1,dontSendNotification);patches.setTooltip(instinct::curatedInfo(shownCat,idx).description);
         }
-        auto anchor=instinct::factorySlot(p.category,slot);
+        auto anchor=instinct::dialAnchor(p);
         for(int i=0;i<3;++i)knobs[i].setDoubleClickReturnValue(true,instinct::dialValue(anchor,i));
     }
     for(int i=0;i<3;++i){
@@ -182,27 +182,32 @@ void InstinctEditor::timerCallback(){
 }
 void InstinctEditor::updateScrunch(float amount){
     int step=roundToInt(jlimit(0.f,1.f,amount)*96.f);
-    if(step==lastScrunch || !mascot.isValid() || !raisedMuzzle.isValid())return;
+    if(step==lastScrunch || !mascot.isValid() || !mouthTexture.isValid())return;
     lastScrunch=step;
     if(step==0){scrunched=Image{};repaint(hero);return;}
     float a=step/96.f;
     scrunched=mascot.createCopy();
-    // Two actual illustrated facial poses, with local geometric registration
-    // and feathering. At zero Grit the original illustration is byte-identical.
+    // Actual skin rig: one sample of the neutral illustration follows a displacement
+    // field. Another texture supplies only the part of the mouth revealed by its lips.
     Image::BitmapData src(mascot,Image::BitmapData::readOnly);
-    Image::BitmapData raised(raisedMuzzle,Image::BitmapData::readOnly);
+    Image::BitmapData mouth(mouthTexture,Image::BitmapData::readOnly);
     Image::BitmapData dst(scrunched,Image::BitmapData::readWrite);
-    auto sample=[](const Image::BitmapData& bitmap,instinct::MuzzlePoint p){
-        int ix=std::clamp(int(p.x),0,358),iy=std::clamp(int(p.y),0,358);
+    auto sample=[](const Image::BitmapData& bitmap,instinct::FacePoint p){
+        int ix=std::clamp(int(p.x),0,bitmap.width-2),iy=std::clamp(int(p.y),0,bitmap.height-2);
         float fx=std::clamp(p.x-ix,0.f,1.f),fy=std::clamp(p.y-iy,0.f,1.f);
         auto top=bitmap.getPixelColour(ix,iy).interpolatedWith(bitmap.getPixelColour(ix+1,iy),fx);
         auto bot=bitmap.getPixelColour(ix,iy+1).interpolatedWith(bitmap.getPixelColour(ix+1,iy+1),fx);
         return top.interpolatedWith(bot,fy);
     };
-    for(int y=124;y<270;++y)for(int x=126;x<282;++x){
-        auto pose=instinct::muzzleMorph(float(x),float(y),a);
-        if(pose.blend<=0.f)continue;
-        dst.setPixelColour(x,y,sample(src,pose.neutral).interpolatedWith(sample(raised,pose.raised),pose.blend));
+    for(int y=123;y<272;++y)for(int x=125;x<283;++x){
+        auto pose=instinct::faceRig(float(x),float(y),a);
+        auto skin=sample(src,pose.skin);
+        auto shade=[&](uint8 v){return uint8(std::clamp(int(std::lround(float(v)*pose.shade)),0,255));};
+        auto pixel=Colour(shade(skin.getRed()),shade(skin.getGreen()),shade(skin.getBlue()));
+        // Fractional coverage is only subpixel edge antialiasing of the aperture.
+        // Its interior is fully opaque. No time-varying image crossfade.
+        if(pose.opening>0.f)pixel=pixel.interpolatedWith(sample(mouth,{pose.inside.x-150.f,pose.inside.y-200.f}),pose.opening);
+        dst.setPixelColour(x,y,pixel);
     }
     repaint(hero);
 }

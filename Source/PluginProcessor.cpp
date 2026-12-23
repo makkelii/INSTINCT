@@ -1,10 +1,11 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Curated.h"
 
 using namespace juce;
 AudioProcessorValueTreeState::ParameterLayout InstinctProcessor::layout() {
     AudioProcessorValueTreeState::ParameterLayout p;
-    auto defaults=instinct::factoryClassic(2,1);
+    auto defaults=instinct::curatedPreset(2,0);
     for(int i=0;i<6;++i) p.add(std::make_unique<AudioParameterFloat>(
         ParameterID{instinct::macroIds[i],1},instinct::macroNames[i],NormalisableRange<float>{0,1,.001f},defaults.m[i]));
     p.add(std::make_unique<AudioParameterFloat>(ParameterID{"gain",1},"Output",NormalisableRange<float>{0,1,.001f},defaults.gain));
@@ -13,7 +14,7 @@ AudioProcessorValueTreeState::ParameterLayout InstinctProcessor::layout() {
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"patch",1},"Patch",0,19,0));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"classic",1},"Classic preset",0,3,1));
     p.add(std::make_unique<AudioParameterInt>(ParameterID{"style",1},"Style preset",0,instinct::stylesPerCategory,0));
-    p.add(std::make_unique<AudioParameterFloat>(ParameterID{"grit",1},"Grit",NormalisableRange<float>{0,1,.001f},0.f));
+    p.add(std::make_unique<AudioParameterFloat>(ParameterID{"grit",1},"Grit",NormalisableRange<float>{0,1,.001f},defaults.grit));
     return p;
 }
 InstinctProcessor::InstinctProcessor()
