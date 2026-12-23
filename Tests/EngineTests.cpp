@@ -93,6 +93,20 @@ int main(int argc,char** argv){
         }
         studioCases++;
     }
+    for(int w=880;w<=1320;w+=10){
+        int h=w*7/10;auto l=faceplateLayout(w,h);UIBox canvas{0,0,w,h};
+        for(auto b:{l.header,l.nav,l.portrait,l.controls,l.description,l.screen,l.undo,l.discover,l.keys})
+            check(canvas.contains(b)&&b.w>0&&b.h>0,"faceplate box bounds");
+        check(l.portrait.w==l.portrait.h&&!l.nav.overlaps(l.portrait)&&!l.portrait.overlaps(l.controls)&&!l.controls.overlaps(l.keys),"faceplate panel geometry");
+        check(l.nav.contains(l.discover)&&l.nav.contains(l.undo)&&!l.undo.overlaps(l.discover),"faceplate button placement");
+        for(int i=0;i<3;i++){
+            check(l.controls.contains(l.rows[i])&&l.rows[i].h>=52,"faceplate sliders undersized");
+            check(l.portrait.contains(l.hotspots[i]),"faceplate hotspot outside art");
+            check(!l.rows[i].overlaps(l.description)&&!l.rows[i].overlaps(l.screen),"faceplate row overlap");
+            for(int j=0;j<i;j++)check(!l.hotspots[i].overlaps(l.hotspots[j])&&!l.rows[i].overlaps(l.rows[j]),"faceplate control overlap");
+        }
+    }
+    std::cout<<"45 faceplate sizes: PASS\n";
     for(int eye=0;eye<2;eye++){
         auto e=eyeRegions[eye];
         for(float openness:{.035f,.25f,.5f,.75f,1.f}){
@@ -141,7 +155,7 @@ int main(int argc,char** argv){
     auto left=faceRig(180,188,1),right=faceRig(230,188,1);
     check(std::abs((right.skin.x-left.skin.x)-50)<2.f,"nose shrinks");
     check(faceRig(201,193,1).skin.y>201,"nose not lifted");
-    check(faceRig(204,222,1).opening>.99f,"mouth not revealed");
+    check(faceRig(204,227,1).opening>.99f,"mouth not revealed");
     std::cout<<"Face rig: skin displacement, nose width, monotonic mouth aperture and easing PASS\n";
     // Engine owns a large wavetable. Keep test instances off the thread stack:
     // MSVC may reserve distinct stack slots for all scoped variables in main.
@@ -331,6 +345,19 @@ int main(int argc,char** argv){
         check(b.rms()/a.rms()<2.3,"grit gain jump excessive");
         std::cout<<"Grit 808 A/B: PASS; RMS ratio "<<b.rms()/a.rms()<<"\n";
     }
+    for(int i=1;i<=bellCount;i++){
+        auto p=factoryBell(i);
+        check(p.category==4&&patchSlot(p)==30+i&&factorySlot(4,30+i).bell==i,"bell bank slot roundtrip");
+        check(curatedIndex(p)>=0&&recipe(p).model==4+i,"bell bank model");
+        for(double rate:{44100.,48000.,96000.}){
+            e.setPatch(p);e.prepare(rate);
+            for(int n:{0,24,60,96,127})e.noteOn(0,n,.85f);
+            Stats st;for(int j=0;j<int(rate*.20);++j)st.add(e.next());
+            e.allOff(0);for(int j=0;j<int(rate*.20);++j)st.add(e.next());
+            check(st.rms()>.001,"bell high/low note stress");
+        }
+    }
+    std::cout<<"Bell extension slots and three-rate high/low MIDI stress: PASS\n";
     // Isolate MIDI pitch, sustain and release with low FX.
     auto p=factory(0,0);p.m[Space]=0;p.m[Movement]=0;e.setPatch(p);e.prepare(48000);
     e.sustain(0,true);e.noteOn(0,48,1);

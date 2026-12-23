@@ -22,13 +22,14 @@ struct Patch {
     int classic=0; // original bank or legacy Classics
     int style=0;   // separate bank; preserves legacy host parameter ranges
     float grit=0; // independent, normalized character control
+    int bell=0; // extension bank; existing host ranges never change
 };
 struct Recipe {
     float wave, second, blend, detune, attack, decay, sustain, release, cutoff, fm, sub;
     float resonance=0, filterEnv=0, pitchDrop=0, pmDepth=0, pmRatio=2, pmDecay=.3f, octaveBlend=0, octaveRatio=2, vibrato=0, waveFlex=1;
     bool resetPhase=false;
     // New models default off: old sound recipes keep their original timbre.
-    int model=0; // 0 wavetable/PM, 1 plucked string, 2 modal percussion, 3 drawbar, 4 dual FM
+    int model=0; // 0 wavetable/PM, 1 plucked string, 2 modal percussion, 3 drawbar, 4 dual FM, 5 additive tower bell, 6 glass FM
     float stringDecay=1.5f,stringDamp=.4f,pick=.3f,bodyMix=.14f;
     float air=0,formant=0,formantMix=0,driveBoost=0,modelGain=1;
     float ensemble=0, gritLimit=.34f;
@@ -156,8 +157,25 @@ inline Patch factoryStyle(int category,int index) {
     Patch p;p.category=std::clamp(category,0,4);p.style=std::clamp(index,1,stylesPerCategory);
     const auto& preset=styleAt(p.category,p.style);p.m=preset.macros;p.glide=preset.glide;return p;
 }
-inline int patchSlot(const Patch& p){return p.style?23+p.style-1:p.classic?19+p.classic:p.index;}
+inline constexpr int bellCount=2;
+inline constexpr Recipe bellSound(int model,float cutoff,float decay,float release,float gain) {
+    auto r=synth(0,0,0,0,.003f,decay,.018f,release,cutoff);
+    r.model=model;r.waveFlex=0;r.resetPhase=true;r.modelGain=gain;r.gritLimit=.52f;
+    // The modal decay has its own time constants; use the standard amp release
+    // and a long, gentle overall envelope rather than prematurely gating the strike.
+    r.exponential=false;return r;
+}
+inline constexpr Classic bells[bellCount]={
+    {"Bronze Chime","Tuned bronze bell, shifting inharmonics and long resonant tail",
+        bellSound(5,9300,3.8f,1.9f,.93f),{.40f,.60f,.10f,.20f,.49f,.31f},0},
+    {"Velvet Bell","Intimate 80s-style FM bell, soft fundamental and glassy strike",
+        bellSound(6,7800,1.12f,.58f,.87f),{.47f,.64f,.11f,.27f,.39f,.55f},0}
+};
+inline const Classic& bellAt(int i){return bells[std::clamp(i-1,0,bellCount-1)];}
+inline Patch factoryBell(int i){Patch p;p.category=4;p.bell=std::clamp(i,1,bellCount);p.m=bellAt(p.bell).macros;return p;}
+inline int patchSlot(const Patch& p){return p.category==4&&p.bell?30+std::clamp(p.bell,1,bellCount):p.style?23+p.style-1:p.classic?19+p.classic:p.index;}
 inline Recipe recipe(const Patch& p) {
+    if(p.category==4&&p.bell)return bellAt(p.bell).r;
     if(p.style || p.classic) {
         auto r=p.style?styleAt(p.category,p.style).r:classicAt(p.category,p.classic).r;
         int slot=patchSlot(p);
@@ -178,11 +196,13 @@ inline Recipe recipe(const Patch& p) {
             r.gritLimit=.42f;
             if(slot==20||slot==23||slot==24){r.model=4;r.attack=.003f;r.decay=1.35f;r.sustain=.20f;r.exponential=true;r.blend=0;r.modelGain=1.26f;r.pick=slot==24?.65f:.37f;r.pmRatio=slot==24?2.f:3.f;r.gritLimit=slot==24?.60f:.32f;}
             if(slot==21){r.model=3;r.pick=.38f;r.blend=0;r.sub=0;r.octaveBlend=0;r.release=.045f;}
+            if(slot==29){r.exponential=true;r.modelGain*=1.22f;}
             if(slot==22){r.ensemble=.42f;r.detune=7.f;}
         }else if(p.category==3){
             r.gritLimit=.22f;
             if(slot==20||slot==21||slot==27){r.ensemble=slot==21?.47f:.66f;r.detune=slot==21?13.f:17.f;r.modelGain=1.25f;}
             if(slot==29){r.pwm=true;r.waveFlex=.22f;r.modelGain=1.1f;}
+            if(slot==23){r.ensemble=.40f;r.detune=19.f;r.modelGain=1.17f;}
         }else if(p.category==4){
             r.gritLimit=.24f;
             if(slot==21){r.ensemble=.40f;r.detune=12.f;}
@@ -228,7 +248,7 @@ inline SpaceVoicing spaceVoicing(const Patch& p){
             return {.30f,.84f,.49f,.95f,"Dry / echo"};
         case 2:return {.57f,.13f,.64f,.90f,"Dry / room"};
         case 3:if(slot==29)return {.95f,.10f,.64f,.95f,"Dry / chorus"};return {.72f,.23f,.90f,1.f,"Near / vast"};
-        default:return {.27f,.70f,.69f,.95f,"Dry / trails"};
+        default:if(slot==31)return {.39f,.21f,.96f,.95f,"Near / hall"};if(slot==32)return {.52f,.42f,.75f,.95f,"Dry / trails"};return {.27f,.70f,.69f,.95f,"Dry / trails"};
     }
 }
 inline Patch factory(int category,int index) {
@@ -241,6 +261,7 @@ inline Patch factory(int category,int index) {
     return p;
 }
 inline Patch factorySlot(int category,int slot){
+    if(category==4&&slot>=31)return factoryBell(slot-30);
     slot=std::clamp(slot,0,totalPerCategory-1);
     return slot<20?factory(category,slot):slot<23?factoryClassic(category,slot-19):factoryStyle(category,slot-22);
 }
@@ -336,6 +357,7 @@ class Engine {
         float stringPrevious=0,form1a=0,form1b=0,form2a=0,form2b=0,body=0;
         Recipe sound{}; int category=2;
         std::array<float,6> stack{};
+        std::array<float,8> bellPhase{};
         float tine=0,tineMod=0,gritL=0,gritR=0,gritDcL=0,gritDcR=0;
         bool quickRelease=false;float sweepScale=1;
     };
@@ -383,7 +405,7 @@ public:
         hpCoeff=1-std::exp(-2*pi*145.f/sr);gritDcK=1-std::exp(-2*pi*9.f/sr);gritFilterK=std::min(.85f,1-std::exp(-2*pi*std::min(9500.f,sr*.30f)/sr));sendLow={};sendLow2={};lowSide=lowSide2=0;
     }
     void setPatch(Patch p) {
-        if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic || p.style!=target.style) currentRecipe=recipe(p);
+        if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic || p.style!=target.style || p.bell!=target.bell) currentRecipe=recipe(p);
         target=p;fxVoice=spaceVoicing(p);
     }
     void setTempo(double bpm) { tempo=float(std::clamp(bpm,45.,240.)); }
@@ -405,7 +427,7 @@ public:
         v->mod=rand01(rng);v->lfo=rand01(rng);v->sound=currentRecipe;v->category=target.category;
         v->octave=v->phase;
         int slot=patchSlot(target);
-        bool mono=target.category==0&&(slot==20||slot==21||slot==22||slot==28||slot==29||slot==30);
+        bool mono=target.category==0&&(slot==20||slot==21||slot==22||slot==28||slot==29||slot==30||slot==27);
         if(mono){
             for(auto& q:voices)if(&q!=v&&q.stage&&q.ch==ch){
                 q.held=false;q.sustained=false;q.quickRelease=true;release(q);
@@ -511,6 +533,35 @@ public:
                 float hit=std::exp(-v.time/(decay*.25f));
                 c=.66f*baseTone+(.12f+.46f*r.pick)*mix(.48f,1.35f,bright)*metal*std::exp(-v.time/(decay*.63f))
                     +upper*.20f*hit*mix(.4f,1.4f,bright)+third*.10f*r.pick*hit*mix(.4f,1.5f,bright);
+                l=rr=c;sub=oct=0;
+            } else if(r.model==5) {
+                // Bronze-like tuned modes. The strike's inharmonic partials fade
+                // sooner than the tuned body; a split mode creates natural beating.
+                constexpr float ratio[]{.5f,1.f,1.196f,1.999f,2.008f,2.51f,3.14f,4.21f};
+                constexpr float weight[]{.16f,.66f,.11f,.22f,.13f,.12f,.10f,.08f};
+                constexpr float tau[]{2.8f,2.5f,.5f,1.5f,1.35f,.48f,.25f,.095f};
+                float sum=0;
+                for(int j=0;j<8;++j){
+                    float ff=f*ratio[j];
+                    float anti=clip((sr*.43f-ff)/(sr*.08f));
+                    float colour=j<2?1.f:mix(.22f,1.65f,bright)*mix(.60f,1.25f,v.velocity);
+                    sum+=weight[j]*colour*anti*std::sin(v.bellPhase[j]*2*pi)*std::exp(-v.time/tau[j]);
+                    advance(v.bellPhase[j],std::min(ff/sr,.48f));
+                }
+                c=sum;l=rr=c;sub=oct=0;
+            } else if(r.model==6) {
+                // Independent carrier and 3.5:1 modulator, with a warmer
+                // pitched body below the brief metallic FM strike.
+                float keyScale=clip(1.15f-.17f*std::log2(std::max(55.f,f)/220.f),.24f,1.3f);
+                float index=(.20f+1.25f*bright)*mix(.4f,1.f,v.velocity)*keyScale;
+                index*=std::exp(-v.time/.19f)*clip((sr*.35f-f*3.5f)/(sr*.12f));
+                float core=std::sin(v.phase*2*pi+index*std::sin(v.bellPhase[0]*2*pi));
+                float low=std::sin(v.bellPhase[1]*2*pi);
+                float overtone=std::sin(v.bellPhase[2]*2*pi)*std::exp(-v.time/.14f)*clip((sr*.42f-f*5.01f)/(sr*.1f));
+                c=.85f*core+.20f*low+.24f*bright*overtone;
+                advance(v.bellPhase[0],std::min(f*3.5f/sr,.48f));
+                advance(v.bellPhase[1],f*.5f/sr);
+                advance(v.bellPhase[2],std::min(f*5.01f/sr,.48f));
                 l=rr=c;sub=oct=0;
             } else if(r.model==4) {
                 // Two FM pairs: sustained body and short velocity-sensitive tine strike.

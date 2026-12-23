@@ -1,0 +1,76 @@
+231 canvas sizes: artwork, hotspots, nose and labels PASS
+273 SEPPO canvas configurations PASS
+45 faceplate sizes: PASS
+53 landscape editor sizes and textured lid motion: PASS
+Face rig: skin displacement, nose width, monotonic mouth aperture and easing PASS
+155 factory presets: PASS; RMS 0.0183874 .. 0.163245; peak 0.365882
+808 Sub: RMS 0.111237; peak 0.274689
+Acid Line: RMS 0.0700648; peak 0.23015
+Mini Bass: RMS 0.0683628; peak 0.188897
+West Coast Whistle: RMS 0.140851; peak 0.554659
+Super Saw: RMS 0.145539; peak 0.531466
+Arcade Pulse: RMS 0.14205; peak 0.606013
+FM Electric Piano: RMS 0.10155; peak 0.469985
+House Organ: RMS 0.0948475; peak 0.431885
+Poly Brass: RMS 0.0829828; peak 0.412158
+Vintage Strings: RMS 0.119888; peak 0.504462
+Analog Dream: RMS 0.110651; peak 0.46235
+Digital Halo: RMS 0.109173; peak 0.409849
+FM Bell: RMS 0.118169; peak 0.627681
+Euro Pluck: RMS 0.0555527; peak 0.595123
+Mallet Keys: RMS 0.0614141; peak 0.559636
+Bass / Fingerstyle Bass: RMS 0.12263; peak 0.210253
+Bass / Picked Electric: RMS 0.142125; peak 0.285491
+Bass / Palm Muted: RMS 0.0644471; peak 0.282059
+Bass / Upright Wood: RMS 0.146735; peak 0.26952
+Bass / Pure Sub: RMS 0.161427; peak 0.221778
+Bass / Crunch 808: RMS 0.0884705; peak 0.166499
+Bass / Reese Engine: RMS 0.121858; peak 0.239909
+Bass / FM Donk: RMS 0.0797541; peak 0.281315
+Lead / Silk Mono: RMS 0.123536; peak 0.214799
+Lead / Air Flute: RMS 0.156895; peak 0.255679
+Lead / Laser Pulse: RMS 0.11088; peak 0.183396
+Lead / Festival Saw: RMS 0.113087; peak 0.287172
+Lead / Radio Voice: RMS 0.0581663; peak 0.195228
+Lead / Digital Bite: RMS 0.0916543; peak 0.185282
+Lead / Hollow Reed: RMS 0.137929; peak 0.213367
+Lead / Retro Octave: RMS 0.107327; peak 0.221297
+Keys / Tine Electric: RMS 0.10116; peak 0.444863
+Keys / Reed Electric: RMS 0.0969933; peak 0.405573
+Keys / Tonewheel: RMS 0.123322; peak 0.360916
+Keys / Church Pipes: RMS 0.131823; peak 0.40415
+Keys / Clavi Funk: RMS 0.0840041; peak 0.545458
+Keys / Honky Tines: RMS 0.0669783; peak 0.366487
+Keys / Toy Piano: RMS 0.0590363; peak 0.460844
+Keys / Dream Keys: RMS 0.121539; peak 0.422065
+Pad / Analog Blanket: RMS 0.11208; peak 0.396401
+Pad / Glass Aurora: RMS 0.113249; peak 0.416612
+Pad / Choir Mist: RMS 0.101907; peak 0.440384
+Pad / Dark Drone: RMS 0.103813; peak 0.456011
+Pad / Cinematic Strings: RMS 0.129645; peak 0.481667
+Pad / Air Bed: RMS 0.0852985; peak 0.342219
+Pad / Chorus Pad: RMS 0.108332; peak 0.364049
+Pad / Horizon Brass: RMS 0.110856; peak 0.432655
+Pluck / Nylon String: RMS 0.131295; peak 0.549477
+Pluck / Steel Pluck: RMS 0.173556; peak 0.668026
+Pluck / Kalimba: RMS 0.102412; peak 0.596014
+Pluck / Marimba: RMS 0.0793721; peak 0.56529
+Pluck / Crystal Bell: RMS 0.135818; peak 0.448075
+Pluck / Harp Drop: RMS 0.15579; peak 0.531946
+Pluck / Neon Stab: RMS 0.0503874; peak 0.521227
+Pluck / Bubble Pop: RMS 0.0686955; peak 0.529324
+String model pitch: 82.4742 Hz, expected 82.4069, corr 0.999977
+Stress 44100 Hz: PASS; peak 0.528842; late tail 0
+Stress 48000 Hz: PASS; peak 0.528781; late tail 0
+Stress 96000 Hz: PASS; peak 0.527197; late tail 0
+Classic & Style high/low MIDI and maximum-macro stress: PASS
+Four performance macros: 3100 mappings + 620 group lock tests PASS
+1215 curated preset/control combinations: PASS; RMS 0.0445836 .. 0.275094; peak 0.84659
+250 generated/varied sounds: PASS; RMS 0.0354537 .. 0.232714; peak 0.699168
+135 level-matched dial A/B tests: PASS; minimum residual Tone 0.0820418, Space 0.175814, Grit 0.09499; RMS ratios 0.694378 .. 1.4237
+808 max Space low-band side/mid RMS ratio: 0.0849673 PASS
+808 disconnected note pitch: PASS
+Grit 808 A/B: PASS; RMS ratio 1.20562
+Bell extension slots and three-rate high/low MIDI stress: PASS
+Sustain/pedal: PASS
+DSP suite elapsed 58.6676 s

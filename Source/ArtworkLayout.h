@@ -115,3 +115,40 @@ inline StudioLayout studioLayout(int w,int h) {
     return l;
 }
 }
+
+namespace instinct {
+// Printed instrument faceplate. The bank selector is a narrow rail, the
+// portrait remains centred, and the three macro strips form an adjacent column.
+inline StudioLayout faceplateLayout(int w,int h){
+    StudioLayout l;
+    int margin=std::max(14,w/49),gap=std::max(10,w/85),top=margin;
+    int headerH=std::clamp(h/10,48,70);
+    l.header={margin,top,w-2*margin,headerH};top+=headerH+gap;
+    int keyH=std::clamp(h/9,52,80);
+    l.keys={margin,h-margin-keyH,w-2*margin,keyH};
+    int contentH=l.keys.y-top-gap;
+    int railW=std::clamp(w/8,97,145);
+    l.nav={margin,top,railW,contentH};
+    int artSize=std::min(contentH,int((w-2*margin-railW-2*gap)*.59f));
+    l.portrait={l.nav.right()+gap,top+(contentH-artSize)/2,artSize,artSize};
+    l.controls={l.portrait.right()+gap,top,w-margin-l.portrait.right()-gap,contentH};
+    int pad=std::clamp(l.controls.w/18,12,22);
+    UIBox inner{l.controls.x+pad,l.controls.y+pad,l.controls.w-2*pad,l.controls.h-2*pad};
+    int descH=std::clamp(contentH/6,54,76);
+    l.description={inner.x,inner.y,inner.w,descH};
+    l.screen={inner.x,inner.bottom()-30,inner.w,30};
+    int rowTop=l.description.bottom()+7,rowH=(l.screen.y-rowTop-5)/3;
+    for(int i=0;i<3;i++)l.rows[i]={inner.x,rowTop+i*rowH,inner.w,rowH};
+    int actionH=std::clamp(contentH/10,31,43);
+    l.undo={l.nav.x,l.nav.bottom()-actionH,l.nav.w,actionH};
+    l.discover={l.nav.x,l.undo.y-actionH-5,l.nav.w,actionH};
+    auto centre=[&](float x,float y,int size){
+        return UIBox{l.portrait.x+int(std::lround(x*artSize/360.f))-size/2,
+          l.portrait.y+int(std::lround(y*artSize/360.f))-size/2,size,size};
+    };
+    int size=std::clamp(int(artSize*.19f),53,110);
+    l.hotspots[0]=centre(136,120,size);l.hotspots[1]=centre(239,101,size);
+    l.hotspots[2]=centre(201,190,std::clamp(int(artSize*.155f),45,92));
+    return l;
+}
+}

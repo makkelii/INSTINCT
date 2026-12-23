@@ -1,10 +1,10 @@
-# SEPPO v0.11.0 — Classic synth
+# SEPPO v0.12.0 — Classic synth
 
 Formerly INSTINCT. SEPPO is a three-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
 
 ## Sound palette
 
-Exactly 35 hand-selected sound archetypes are shown in the normal preset browser (seven per category):
+Exactly 45 hand-selected sound archetypes are shown in the normal preset browser (nine per category):
 
 | Bass | Lead | Keys | Pad | Pluck |
 |---|---|---|---|---|
@@ -15,6 +15,8 @@ Exactly 35 hand-selected sound archetypes are shown in the normal preset browser
 | Fingerstyle Bass | Silk Mono | Clavi Funk | Dark Drone | Kalimba |
 | Reese Engine | Retro Octave | Poly Brass | Cinematic Strings | Harp Drop |
 | FM Donk | Festival Saw | Dream Keys | Chorus Pad | Crystal Bell |
+| Picked Electric | Laser Pulse | Church Pipes | Analog Blanket | Bronze Chime |
+| Pure Sub | Digital Bite | Toy Piano | Glass Aurora | Velvet Bell |
 
 These are original synthesized interpretations of familiar instrument types, not recordings or exact branded preset reproductions. All 155 previous recipes remain internally available to restore existing session states, but are not exposed as random presets in the new browser. An old non-curated sound appears as a Project sound until a new classic is selected.
 
@@ -23,9 +25,9 @@ These are original synthesized interpretations of familiar instrument types, not
 - **Tone** (left eye) — wide but bounded preset-specific tonal range. Sine bass adds upper harmonics without changing the note, string models alter pick excitation and damping, drawbars and mallets alter upper partials, other synths alter their filter and waveform.
 - **Space** (right eye) — preset-specific width, echo and room sends. 808 and Reese use predominantly upper-harmonic stereo width; fingerstyle bass uses DI-to-room; lead and pluck use more echo; keys and pads use chorus and room. Bass sends and stereo side are high-passed around 145 Hz, reducing low-frequency side energy rather than making a perfect brick-wall mono crossover.
 - **Grit** (nose) — bounded parallel asymmetrical saturation with DC blocking and level compensation, from warm bark to crunch. 808 and pulse sounds have additional harmonics for an audible change even if the preset is already saturated. The nose keeps its mass while the bridge wrinkles, cheeks bunch, the upper lip curls and two teeth become visible. A continuously deformed neutral portrait follows automation at 60 Hz. A separately textured mouth opens geometrically below the moving lip; there is no neutral/snarl crossfade.
-- **Discover a classic** — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
+- **Discover** — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
 - **Undo** — restores previous preset or control adjustment. Double-click any control to reset that control to its preset default.
-- All 12 existing host parameter IDs are retained and Grit is added with a zero default for previous states. Updated DSP and macro ranges change the sound of older sessions; keep the version used for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
+- Existing 13 host parameter IDs and ranges are retained. The new Bell bank selector is separate, with a zero default for previous states. Updated DSP and macro ranges change the sound of older sessions; keep the version used for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
 
 ## Install / update
 
@@ -103,3 +105,14 @@ The editor composites a feathered local muzzle mask, with mild separate upper-li
 - The eye rig uses a continuous inverse map of the portrait pixels, squeezing the iris between moving upper and lower lids with fixed corners, rather than drawing a flat artificial eyelid. Each eye follows its own macro, with a small Grit squint and occasional blink. The existing geometric muzzle rig is preserved; separate caching prevents eye-only animation from recomputing the muzzle.
 - Responsive layout, preset descriptions, keyboard, and segmented peak meter. The 35 curated sounds and DSP code are unchanged.
 - Local tests cover 53 new layout sizes, eye mapping bounds, neutral identity, monotonic lid motion, and the original DSP and muzzle regressions. Local C++ reference previews checked at four lid positions; the actual JUCE editor and FL Studio require Windows verification.
+
+
+## v0.12 — Print edition
+
+- Reworked faceplate: warm matte printed chassis, vertical sound-bank rail, larger central portrait and a single contrasting macro insert. The alternate sliders mirror the same three facial parameters, not additional sound controls.
+- Increased nasal lift and cheek compression, curved bridge and lateral furrows, independently raised upper lip, and improved aperture texture coordinates. The original photograph-derived illustration remains the skin source; no chronological image crossfade.
+- 45 curated presets (nine per bank). Eight previously hidden voices were selected and given stable performance anchors. Bronze Chime and Velvet Bell are completely new synthesis recipes, giving four distinct bells in Pluck.
+- Bronze Chime is an additive modal instrument: eight individually band-limited modes with different decay times and a split resonance for beating. Velvet Bell uses a short 3.5:1 FM modulation envelope, a lower sine body and a velocity-sensitive upper partial. Both have bounded, audible Tone, Space and Grit response and measured level trims.
+- Existing slot numbers and parameter ranges remain unchanged. The new parameter only selects the extension bank and is migrated to zero for older saved states. A few previously hidden presets have refined voicing; Pure Sub now uses monophonic overlap/glide handling.
+- Research: [Sound On Sound – Synthesizing Bells](https://www.soundonsound.com/techniques/synthesizing-bells), [KVR – Bell synthesis discussion](https://www.kvraudio.com/forum/viewtopic.php?t=542186), [KVR – Retro FM bell discussion](https://www.kvraudio.com/forum/viewtopic.php?t=282646), [Attack Magazine – Garage Bass](https://www.attackmagazine.com/technique/synth-secrets/garage-bass/), [Attack Magazine – Detuned Pad](https://www.attackmagazine.com/technique/synth-secrets/detuned-pad/), [Sound On Sound – Electric piano modeling](https://www.soundonsound.com/techniques/synth-school-part-10). General methods only; no proprietary presets, recordings or implementations copied.
+- Local tests exercise all 45 sounds at 27 macro combinations per sound; 135 matched-level endpoint comparisons; 45 new faceplate sizes; bell extension IDs, high/low note stress at three sample rates, previous DSP, MIDI and facial animation regressions. Visual reference renders were reviewed at four Grit levels and the 1000 x 700 default faceplate. These are not screenshots of a running JUCE editor, or proof of host compatibility or subjective audio quality.
