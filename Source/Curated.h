@@ -36,16 +36,28 @@ inline Range curatedRange(const Patch& p,int dial){
     if(dial==2)return {0.f,1.f};
     auto a=factorySlot(p.category,patchSlot(p));int c=std::clamp(p.category,0,4);
     if(dial==0){
-        constexpr float depth[]{.20f,.23f,.23f,.25f,.23f};
-        float base=a.m[Brightness],d=depth[c];return {clip(base-d),clip(base+d)};
+        constexpr float depth[]{.34f,.31f,.32f,.33f,.31f};
+        float base=a.m[Brightness],d=depth[c];return {clip(base-d,.10f,.90f),clip(base+d,.10f,.94f)};
     }
-    constexpr float maxWet[]{.17f,.58f,.52f,.87f,.62f};
-    float center=a.m[Space];return {clip(center-.24f),clip(std::max(center,std::min(center+.25f,maxWet[c])))};
+    return {0.f,spaceVoicing(p).maximum};
 }
 inline float dialValue(const Patch& p,int dial){
     if(dial==2)return clip(p.grit);
     auto r=curatedRange(p,dial);float v=p.m[dial==0?Brightness:Space];
     return clip((v-r.lo)/std::max(.0001f,r.hi-r.lo));
+}
+inline const char* dialDescription(const Patch& p,int dial){
+    if(dial==1)return spaceVoicing(p).description;
+    int slot=patchSlot(p);
+    if(dial==0){
+        if(p.category==0&&(slot==20||slot==28))return "Sub / harmonics";
+        if(p.category==2&&(slot==20||slot==24))return "Soft / bell attack";
+        if(p.category==0&&slot==23)return "Finger / bite";
+        return "Warm / bright";
+    }
+    if(p.category==0&&(slot==20||slot==28||slot==29))return "Clean / crunch";
+    if(p.category==2&&(slot==20||slot==24))return "Clean / bark";
+    return "Clean / driven";
 }
 inline Patch setCuratedDial(Patch p,int dial,float norm){
     if(dial==2){p.grit=clip(norm);return p;}
@@ -53,8 +65,8 @@ inline Patch setCuratedDial(Patch p,int dial,float norm){
     float v=mix(bounds.lo,bounds.hi,clip(norm));
     if(dial==0){
         float delta=v-a.m[Brightness];p.m[Brightness]=v;
-        p.m[Warmth]=clip(a.m[Warmth]-.38f*delta);
-        auto r=recipe(a);float textureLink=r.driveBoost>0?.25f:r.pmDepth>0?.12f:0.f;
+        p.m[Warmth]=clip(a.m[Warmth]-.62f*delta);
+        auto r=recipe(a);float textureLink=r.driveBoost>0?.14f:r.pmDepth>0?.22f:0.f;
         p.m[Texture]=clip(a.m[Texture]+textureLink*delta);
     }else p.m[Space]=v;
     return p;

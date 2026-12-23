@@ -69,13 +69,25 @@ int main(int argc,char** argv){
             if(i<2)check(!l.knobs[i].overlaps(l.nose),"new nose overlap");
             check(canvas.contains(l.labels[i]),"new value label outside canvas");
             UIBox header=l.labels[i];header.y-=22;header.h=20;
-            UIBox footer=l.labels[i];footer.y+=39;footer.h=19;
+            UIBox footer=l.labels[i];footer.y+=35;footer.h=28;
             check(canvas.contains(header)&&canvas.contains(footer),"new callout outside canvas");
             for(int j=0;j<i;++j)check(!l.labels[i].overlaps(l.labels[j]),"new labels overlap");
         }
         check(!l.knobs[0].overlaps(l.knobs[1]),"new eyes overlap");
     }
     std::cout<<"273 SEPPO canvas configurations PASS\n";
+    // Animation is stable, monotonic and returns to a neutral portrait.
+    float pose=0;
+    for(int i=0;i<80;i++){float prev=pose;pose=expressionStep(pose,1,1.f/60);check(pose>=prev&&pose<=1,"scrunch attack");}
+    check(pose>.99f,"scrunch attack does not finish");
+    for(int i=0;i<80;i++){float prev=pose;pose=expressionStep(pose,0,1.f/60);check(pose<=prev&&pose>=0,"scrunch return");}
+    check(pose<.005f,"scrunch return does not finish");
+    for(float a:{0.f,.25f,.5f,.75f,1.f})for(int y=133;y<254;y++)for(int x=134;x<269;x++){
+        auto p=muzzleWarp(x,y,a);check(p.x>=0&&p.x<359&&p.y>=0&&p.y<359,"warp source bounds");
+        if(a==0)check(p.x==x&&p.y==y,"neutral mesh differs");
+    }
+    check(muzzleWarp(201,193,1).y-muzzleWarp(201,193,0).y>=20,"scrunch visibly moves nose");
+    std::cout<<"Nose morph: bounded coordinates and eased attack/return PASS\n";
     Engine e;uint32_t seed=1234567;
     double minRms=1,maxRms=0;float peak=0;
     for(int c=0;c<5;++c)for(int p=0;p<totalPerCategory;++p){
@@ -175,7 +187,7 @@ int main(int argc,char** argv){
             check(std::abs(dialValue(p,2)-grit)<.001f&&p.grit==grit,"grit mapping");
             check(p.m[Movement]==anchor.m[Movement]&&p.m[Punch]==anchor.m[Punch],"curated envelope or motion changed");
             check(std::abs(dialValue(p,0)-tone)<.001f&&std::abs(dialValue(p,1)-space)<.001f,"curated control inverse");
-            if(c==0)check(p.m[Space]<=.171f,"bass effect too wet");
+            check(p.m[Space]<=spaceVoicing(p).maximum+.001f,"space profile bounds");
             e.setPatch(p);e.prepare(44100);int root=c==0?40:60;e.noteOn(0,root,.85f);
             if(c>=2){e.noteOn(0,root+3,.8f);e.noteOn(0,root+7,.8f);}
             Stats a;for(int j=0;j<26460;++j)a.add(e.next());
@@ -200,6 +212,39 @@ int main(int argc,char** argv){
         }
     }
     std::cout<<"250 generated/varied sounds: PASS; RMS "<<generatedMin<<" .. "<<generatedMax<<"; peak "<<generatedPeak<<"\n";
+    // Level-independent A/B test, same phase/random seed, all preset and knob endpoints.
+    // Residual after optimal level matching must be nontrivial, rather than a volume-only change.
+    {
+        Engine a,b;double minShape[3]{1,1,1},minRatio=100,maxRatio=0;int comparisons=0;
+        for(int cat=0;cat<5;++cat)for(int i=0;i<curatedCount;++i)for(int dial=0;dial<3;++dial){
+            auto p=curatedPreset(cat,i);
+            a.setPatch(setCuratedDial(p,dial,0));b.setPatch(setCuratedDial(p,dial,1));
+            a.prepare(44100);b.prepare(44100);
+            int root=cat==0?36:60;
+            a.noteOn(0,root,.85f);b.noteOn(0,root,.85f);
+            if(cat>=2)for(int off:{3,7}){a.noteOn(0,root+off,.8f);b.noteOn(0,root+off,.8f);}
+            double aa=0,bb=0,ab=0;
+            for(int k=0;k<44100;++k){
+                if(k==22050){a.allOff(0);b.allOff(0);}
+                auto x=a.next(),y=b.next();
+                aa+=double(x.l)*x.l+double(x.r)*x.r;bb+=double(y.l)*y.l+double(y.r)*y.r;ab+=double(x.l)*y.l+double(x.r)*y.r;
+            }
+            double shape=std::sqrt(std::max(0.,1-ab*ab/std::max(1e-12,aa*bb))),ratio=std::sqrt(bb/aa);
+            minShape[dial]=std::min(minShape[dial],shape);minRatio=std::min(minRatio,ratio);maxRatio=std::max(maxRatio,ratio);
+            if(shape<.07||ratio<.58||ratio>1.85)std::cerr<<curatedInfo(cat,i).name<<" "<<dialNames[dial]<<" Residual "<<shape<<" ratio "<<ratio<<"\n";
+            check(shape>=.07,"control endpoint change too small after level matching");
+            check(ratio>=.58&&ratio<=1.85,"control endpoint unreasonable level difference");
+            ++comparisons;
+        }
+        std::cout<<comparisons<<" level-matched dial A/B tests: PASS; minimum residual Tone "<<minShape[0]<<", Space "<<minShape[1]<<", Grit "<<minShape[2]<<"; RMS ratios "<<minRatio<<" .. "<<maxRatio<<"\n";
+        // Measure the low-frequency side energy of 808 at maximum Space.
+        auto p=setCuratedDial(curatedPreset(0,0),1,1);a.setPatch(p);a.prepare(44100);a.noteOn(0,36,.85f);
+        double loM=0,loS=0;float m1=0,m2=0,s1=0,s2=0,k=1-std::exp(-2*pi*100/44100.f);
+        for(int j=0;j<44100;++j){auto x=a.next();m1+=k*((x.l+x.r)*.5f-m1);m2+=k*(m1-m2);s1+=k*((x.l-x.r)*.5f-s1);s2+=k*(s1-s2);loM+=m2*m2;loS+=s2*s2;}
+        double sideRatio=std::sqrt(loS/std::max(1e-12,loM));
+        check(sideRatio<.2,"808 low-band side energy too high");
+        std::cout<<"808 max Space low-band side/mid RMS ratio: "<<sideRatio<<" PASS\n";
+    }
     // Controlled A/B with identical deterministic note-on history.
     {
         Engine dry,dirty;

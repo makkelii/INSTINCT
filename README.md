@@ -1,4 +1,4 @@
-# SEPPO v0.7.0 — Classic synth
+# SEPPO v0.8.0 — Classic synth
 
 Formerly INSTINCT. SEPPO is a three-control, curated synthesizer for Windows x64 (VST3 and Standalone), built with C++20 and JUCE 8.0.6. The project is still in the existing INSTINCT repository; internal target, manufacturer code, plugin code, bundle ID and parameter IDs are retained to help existing projects migrate.
 
@@ -19,12 +19,12 @@ These are original synthesized interpretations of familiar instrument types, not
 
 ### Three performance controls
 
-- **Tone** (left eye) — darker/warmer to brighter, limited around the selected sound's design. Internally controls brightness, warmth and a small amount of related texture where appropriate.
-- **Space** (right eye) — dry to roomy, using category- and preset-specific bounds. Bass ambience is capped at 17% for curated bass sounds.
-- **Grit** (nose) — bounded parallel harmonic saturation, from gentle warmth to trap-bass crunch depending on the preset. The muzzle visibly scrunches as the control increases, including automation.
+- **Tone** (left eye) — wide but bounded preset-specific tonal range. Sine bass adds upper harmonics without changing the note, string models alter pick excitation and damping, drawbars and mallets alter upper partials, other synths alter their filter and waveform.
+- **Space** (right eye) — preset-specific width, echo and room sends. 808 and Reese use predominantly upper-harmonic stereo width; fingerstyle bass uses DI-to-room; lead and pluck use more echo; keys and pads use chorus and room. Bass sends and stereo side are high-passed around 145 Hz, reducing low-frequency side energy rather than making a perfect brick-wall mono crossover.
+- **Grit** (nose) — bounded parallel asymmetrical saturation with DC blocking and level compensation, from warm bark to crunch. 808 and pulse sounds have additional harmonics for an audible change even if the preset is already saturated. The muzzle lifts and narrows, wrinkles appear and the eyes squint with eased 60 Hz timer animation. Automation drives the expression too.
 - **Discover a classic** — picks another curated preset from the selected category. Does not randomize DSP settings. Seppo blinks as feedback.
 - **Undo** — restores previous preset or control adjustment. Double-click any control to reset that control to its preset default.
-- All 12 existing host parameter IDs are retained and Grit is added with a zero default for previous states. Updated recipes change the sound of some older sessions; keep v0.6 for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
+- All 12 existing host parameter IDs are retained and Grit is added with a zero default for previous states. Updated DSP and macro ranges change the sound of older sessions; keep the version used for projects needing identical playback. The UI only offers three bounded musical controls; host automation can still access the previous parameters. Motion, envelope and other design choices are fixed at preset selection, not exposed to excessive randomization.
 
 ## Install / update
 
@@ -55,7 +55,7 @@ DSP-only tests: `cmake -S . -B build-dsp -DINSTINCT_BUILD_PLUGIN=OFF` then build
 - Curated.h: selectable 30-sound palette, bounded three-dial mapping, discovery logic.
 - PluginProcessor: unchanged legacy parameter IDs, state migration, sample-position MIDI events and audio output.
 - PluginEditor / ArtworkLayout: custom portrait instrument, two draggable eyes, scrunching nose, responsive layout and keyboard.
-- Tests: validates original 155 stored recipes, generator compatibility, MIDI, pitch tracking, signal levels, curated control combinations and editor geometry. Numerical tests do not guarantee subjective sound quality.
+- Tests: validates original 155 stored recipes, generator compatibility, MIDI, pitch tracking, signal levels, curated control combinations, 90 level-matched min/max comparisons, low-band bass side energy, morph coordinates and editor geometry. Numerical tests do not guarantee subjective sound quality.
 - The mascot is the previously approved stylized illustration, embedded in the binary.
 
 Oversampling, sample-library-quality acoustic emulation, user preset library and full pluginval/host tests are not implemented. Review JUCE and VST3 dependency licenses and product naming rights before distribution.
@@ -72,3 +72,9 @@ This release applies general synthesis techniques rather than importing samples,
 - Grit is a separate host-automatable parameter, with smoothed response, preset-specific maximum intensity, dry/wet blend, gain compensation and reduced effect on extreme high notes. Not fully oversampled; some nonlinear aliasing remains possible.
 
 These references support design choices, not a claim of exact emulation. Musical quality remains subjective and needs listening tests in a host.
+
+## v0.8 performance revision
+
+The 30-preset roster and 13 host parameter IDs are unchanged. Tone, Space and Grit use widened but bounded, instrument-aware responses. Space is processed as a separate effect send, with distinct profiles for bass width, acoustic room, lead/pluck echo and pad depth. Tests measure the waveform residual after optimal level matching (not a subjective listening score); separate bounds reject controls that behave only as gain changes. A low-frequency side/mid check measures stereo leakage on the 808 at maximum Space. The animation uses an eased inverse image warp with 96 quantized poses and bilinear pixel sampling on the UI thread, not in the audio callback. The portrait is the existing approved artwork; no new art is distributed.
+
+The new sound is not bit-compatible with previous versions. Windows visual/host and subjective listening checks remain necessary.

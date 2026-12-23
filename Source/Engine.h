@@ -204,6 +204,22 @@ inline Recipe recipe(const Patch& p) {
     r.release*=mix(.6f,1.6f,rand01(s)); r.cutoff*=mix(.62f,1.55f,rand01(s));
     r.fm*=mix(.35f,1.8f,rand01(s)); return r;
 }
+// Performance effect ranges use musical intent, not arbitrary normalized DSP bounds.
+struct SpaceVoicing {float width,echo,room,maximum;const char* description;};
+inline SpaceVoicing spaceVoicing(const Patch& p){
+    int slot=patchSlot(p);
+    switch(p.category){
+        case 0:
+            if(slot==20||slot==28)return {.91f,.02f,.10f,.90f,"Mono / wide harmonics"};
+            if(slot==23||slot==24||slot==25||slot==26)return {.28f,.04f,.72f,.80f,"DI / room"};
+            if(slot==29)return {1.00f,.03f,.20f,.90f,"Focused / wide"};
+            return {.72f,.20f,.27f,.85f,"Dry / stereo"};
+        case 1:return {.30f,.84f,.49f,.95f,"Dry / echo"};
+        case 2:return {.57f,.13f,.64f,.90f,"Dry / room"};
+        case 3:return {.72f,.23f,.90f,1.f,"Near / vast"};
+        default:return {.27f,.70f,.69f,.95f,"Dry / trails"};
+    }
+}
 inline Patch factory(int category,int index) {
     Patch p; p.category=std::clamp(category,0,4); p.index=std::clamp(index,0,19);
     constexpr float base[5][6]={{.63f,.38f,.21f,.27f,.10f,.8f},{.43f,.65f,.43f,.38f,.3f,.65f},
@@ -309,7 +325,7 @@ class Engine {
         float stringPrevious=0,form1a=0,form1b=0,form2a=0,form2b=0,body=0;
         Recipe sound{}; int category=2;
         std::array<float,6> stack{};
-        float tine=0,tineMod=0,gritL=0,gritR=0;
+        float tine=0,tineMod=0,gritL=0,gritR=0,gritDcL=0,gritDcR=0;
     };
     struct Delay {
         std::vector<float> b; size_t pos=0;
@@ -332,6 +348,9 @@ class Engine {
     Patch target{},smooth{};
     Recipe currentRecipe{};
     float sr=48000, smoothing=.001f, fxphase=0,tempo=120, outNorm=1;
+    SpaceVoicing fxVoice=spaceVoicing(target);
+    float bassMix=0,fxWidth=0,fxEcho=0,fxRoom=0,lowSide=0,lowSide2=0,hpCoeff=0,gritDcK=0,gritFilterK=0;
+    std::array<float,2> sendLow{},sendLow2{};
     Stereo stolenTail{};
     uint64_t clock=0; uint32_t rng=0x731adf2u;
     static float hz(int n) { return 440.f*std::exp2(float(n-69)/12.f); }
@@ -346,11 +365,14 @@ public:
         constexpr float times[]{.0297f,.0371f,.0411f,.0533f};
         for(int i=0;i<4;++i) rv[i].init(size_t(sr*times[i])+4);
         voices={};pedal={};bend={};lastFreq={};damp={};clock=0;fxphase=0;outNorm=1;stolenTail={};
-        smooth=target; currentRecipe=recipe(target);
+        smooth=target; currentRecipe=recipe(target);rng=0x731adf2u;
+        fxVoice=spaceVoicing(target);bassMix=target.category==0?1.f:0.f;
+        fxWidth=fxVoice.width;fxEcho=fxVoice.echo;fxRoom=fxVoice.room;
+        hpCoeff=1-std::exp(-2*pi*145.f/sr);gritDcK=1-std::exp(-2*pi*9.f/sr);gritFilterK=std::min(.85f,1-std::exp(-2*pi*std::min(9500.f,sr*.30f)/sr));sendLow={};sendLow2={};lowSide=lowSide2=0;
     }
     void setPatch(Patch p) {
         if(p.index!=target.index || p.category!=target.category || p.classic!=target.classic || p.style!=target.style) currentRecipe=recipe(p);
-        target=p;
+        target=p;fxVoice=spaceVoicing(p);
     }
     void setTempo(double bpm) { tempo=float(std::clamp(bpm,45.,240.)); }
     void noteOn(int ch,int n,float vel) {
@@ -415,9 +437,18 @@ public:
             // Reduce modulation at very high notes to avoid excessive foldback.
             pm*=clip((sr*.38f-f*r.pmRatio)/(sr*.12f));
             float phaseMod=std::sin(v.mod*2*pi)*(r.fm*tex*.20f+pm);
-            float wave=clip(r.wave+((bright-.5f)*.27f-(warm-.5f)*.16f)*r.waveFlex);
+            float wave=clip(r.wave+((bright-.5f)*.43f-(warm-.5f)*.20f)*r.waveFlex);
             float c=tables.read(v.phase+phaseMod,wave,level);
             float l=tables.read(v.left+phaseMod,r.second,level),rr=tables.read(v.right+phaseMod,r.second,level);
+            if(r.resetPhase&&r.pitchDrop>0&&r.wave<.05f){
+                // Add only upper harmonics to the sine; the sub fundamental stays intact.
+                float h=clip((bright-.12f)/.78f);
+                float harmonic=(2*f<sr*.4f?.29f*std::sin(4*pi*v.phase):0.f)+(3*f<sr*.4f?.21f*std::sin(6*pi*v.phase):0.f)+(5*f<sr*.4f?.10f*std::sin(10*pi*v.phase):0.f);
+                c+=h*harmonic;l=rr=c;
+            }
+            if(v.category==1&&r.wave<.06f&&r.vibrato>.25f&&3*f<sr*.37f){
+                c+=.16f*clip((bright-.18f)/.72f)*std::sin(v.phase*6*pi);
+            }
             float sub=std::sin(v.sub*2*pi)*r.sub;
             float oct=std::sin(v.octave*2*pi)*r.octaveBlend;
             // The string is a fractional-delay feedback model with a shaped pluck excitation.
@@ -430,7 +461,7 @@ public:
                 bool filled=v.stringAge>=size_t(std::ceil(delay))+1;
                 float noise=(rand01(rng)*2-1);
                 // An initial period combines harmonics and pick noise, then recirculates and decays.
-                float exc=.50f*std::sin(v.phase*2*pi)+.34f*tables.read(v.phase,.67f,level)+noise*(.05f+r.pick*.27f);
+                float exc=.52f*std::sin(v.phase*2*pi)+mix(.12f,.46f,bright)*tables.read(v.phase,.67f,level)+noise*(.03f+r.pick*mix(.12f,.40f,bright));
                 float y=filled?mix(strings[base+ri],strings[base+(ri+1)%stringStride],read-float(ri)):exc;
                 float filtered=mix(y,v.stringPrevious,damp);v.stringPrevious=y;
                 float stringDecay=r.stringDecay*mix(1.50f,.65f,punch);
@@ -447,8 +478,8 @@ public:
                 float third=3*f<sr*.43f?std::sin(v.phase*6*pi):0.f;
                 float decay=std::max(.035f,r.decay);
                 float hit=std::exp(-v.time/(decay*.25f));
-                c=.66f*baseTone+(.18f+.36f*r.pick)*metal*std::exp(-v.time/(decay*.63f))
-                    +upper*.20f*hit+third*.10f*r.pick*hit;
+                c=.66f*baseTone+(.12f+.46f*r.pick)*mix(.48f,1.35f,bright)*metal*std::exp(-v.time/(decay*.63f))
+                    +upper*.20f*hit*mix(.4f,1.4f,bright)+third*.10f*r.pick*hit*mix(.4f,1.5f,bright);
                 l=rr=c;sub=oct=0;
             } else if(r.model==4) {
                 // Two FM pairs: sustained body and short velocity-sensitive tine strike.
@@ -465,8 +496,8 @@ public:
             } else if(r.model==3) {
                 // Drawbar harmonics band-limited individually.
                 auto partial=[&](int h,float gain){return f*h<sr*.43f?std::sin(v.phase*2*pi*h)*gain:0.f;};
-                c=partial(1,.56f)+partial(2,.27f)+partial(3,.23f*r.pick)+partial(4,.25f*r.pick)
-                    +partial(6,.13f*r.pick)+partial(8,.09f*r.pick);
+                float harmonics=mix(.40f,1.80f,bright);
+                c=partial(1,.56f)+partial(2,.27f)+harmonics*(partial(3,.23f*r.pick)+partial(4,.25f*r.pick)+partial(6,.13f*r.pick)+partial(8,.09f*r.pick));
                 l=rr=c;sub=oct=0;
             }
             if(r.ensemble>0) {
@@ -500,7 +531,8 @@ public:
                 float vocal=band(input,center,v.form1a,v.form1b)+.7f*band(input,center*2.35f,v.form2a,v.form2b);
                 xL=mix(xL,vocal*1.8f,r.formantMix);xR=mix(xR,vocal*1.8f,r.formantMix);
             }
-            float cutoff=clip(r.cutoff*std::exp2((bright-.5f)*4.4f-(warm-.5f)*1.4f+v.env*punch*.9f+lfo*motion*.34f+r.filterEnv*std::exp(-v.time/std::max(.03f,d)))*std::sqrt(f/220.f),60.f,sr*.40f);
+            float toneSlope=(v.category==3&&r.cutoff<900.f)?3.1f:4.4f;
+            float cutoff=clip(r.cutoff*std::exp2((bright-.5f)*toneSlope-(warm-.5f)*1.4f+v.env*punch*.9f+lfo*motion*.34f+r.filterEnv*std::exp(-v.time/std::max(.03f,d)))*std::sqrt(f/220.f),60.f,sr*.40f);
             float k=1-std::exp(-2*pi*cutoff/sr);
             if(r.resonance>0) {
                 // Topology-preserving state-variable lowpass, stable under moving cutoff.
@@ -522,41 +554,80 @@ public:
             float compensation=r.driveBoost>0?std::sqrt(baseDrive*drive):drive;
             v.lastL=std::tanh(v.filter2L*drive)/compensation*amp;
             v.lastR=std::tanh(v.filter2R*drive)/compensation*amp;
-            // Character control blends in a level-matched, filtered harmonic path.
-            // Keep the dry component, particularly the bass fundamental.
-            float grit=clip(smooth.grit)*r.gritLimit*clip((sr*.30f-f)/(sr*.13f));
-            float gDrive=1.f+5.f*grit;
-            auto character=[&](float x,float& mem){
-                float wet=std::tanh(x*gDrive)/std::sqrt(gDrive);
-                mem+=.35f*(wet-mem);
-                return mix(x,mem,grit*.65f);
+            // Character is independent of Tone: parallel saturation before the amp envelope.
+            // Acoustic/pad voices get a restrained effect; trap and Reese can be aggressive.
+            float grit=clip(smooth.grit)*std::max(.42f,r.gritLimit)*clip((sr*.4f-f)/(sr*.20f));
+            float gDrive=drive+12.f*grit;
+            // Uneven saturation contributes even harmonics in addition to the odd harmonics.
+            // Normalize to the original drive compensation, so Grit is not a volume fader.
+            float bias=.62f*grit;
+            float extra=0;
+            if((r.wave>.92f||r.pitchDrop>0)&&r.model==0){
+                // Already-square or already-heavy basses need another harmonic dimension,
+                // rather than just clipping the same flat waveform again.
+                if(2*f<sr*.36f)extra+=.20f*std::sin(4*pi*v.phase);
+                if(3*f<sr*.36f)extra+=.09f*std::sin(6*pi*v.phase);
+            }
+            auto character=[&](float x,float clean,float& mem,float& dc){
+                float wet=(std::tanh(x*gDrive+bias)-std::tanh(bias))*(.92f/compensation);
+                dc+=gritDcK*(wet-dc);
+                mem+=gritFilterK*(wet-dc-mem);
+                return mix(clean,mem*amp,clip(grit*.90f,0.f,.85f))+extra*amp*grit;
             };
             if(grit>.0001f){
-                v.lastL=character(v.lastL/std::max(.0001f,amp),v.gritL)*amp;
-                v.lastR=character(v.lastR/std::max(.0001f,amp),v.gritR)*amp;
-            }else{v.gritL=v.lastL/std::max(.0001f,amp);v.gritR=v.lastR/std::max(.0001f,amp);}
+                v.lastL=character(v.filter2L,v.lastL,v.gritL,v.gritDcL);
+                v.lastR=character(v.filter2R,v.lastR,v.gritR,v.gritDcR);
+            }else{v.gritL=v.gritR=v.gritDcL=v.gritDcR=0;}
             o.l+=v.lastL;o.r+=v.lastR;
             voiceCount+=v.env;
         }
         float norm=1/std::sqrt(std::max(1.f,voiceCount*.65f));
         outNorm+=(norm-outNorm)*smoothing; o.l*=outNorm;o.r*=outNorm;
         advance(fxphase,.31f/sr);
-        float chorus=space*(.06f+motion*.17f);
-        float l=cl.read(sr*(.012f+.0035f*std::sin(fxphase*2*pi)));
-        float r=cr.read(sr*(.017f+.0035f*std::sin((fxphase+.5f)*2*pi)));
-        cl.write(o.l);cr.write(o.r);o.l=mix(o.l,l,chorus);o.r=mix(o.r,r,chorus);
+        // Space is a proper send, not a barely audible delay mix. Its profile tracks the preset.
+        bassMix+=((target.category==0?1.f:0.f)-bassMix)*smoothing;
+        fxWidth+=(fxVoice.width-fxWidth)*smoothing;
+        fxEcho+=(fxVoice.echo-fxEcho)*smoothing;
+        fxRoom+=(fxVoice.room-fxRoom)*smoothing;
+        Stereo dry=o,send=o;
+        if(bassMix>.0001f){
+            // Two serial high-pass stages on the bass send. Generate audible upper harmonics
+            // from sub-only patches; this signal never replaces the dry fundamental.
+            float mid=(o.l+o.r)*.5f;
+            float upper=std::tanh(mid*14.f)*.21f-mid*.35f;
+            auto high=[&](float x,int i){
+                sendLow[i]+=hpCoeff*(x-sendLow[i]);float h=x-sendLow[i];
+                sendLow2[i]+=hpCoeff*(h-sendLow2[i]);return h-sendLow2[i];
+            };
+            send.l=mix(o.l,high(o.l+upper,0),bassMix);
+            send.r=mix(o.r,high(o.r+upper,1),bassMix);
+        }else{sendLow={};sendLow2={};}
+        float cL=cl.read(sr*(.012f+.0035f*std::sin(fxphase*2*pi)));
+        float cR=cr.read(sr*(.019f+.0045f*std::sin((fxphase+.5f)*2*pi)));
+        cl.write(send.l);cr.write(send.r);
+        float width=space*fxWidth;
+        // Wet-only modulation on bass; gentle dry blending for other instruments.
+        o.l=dry.l+width*(cL*(.84f+.55f*bassMix)-dry.l*.24f*(1-bassMix));
+        o.r=dry.r+width*(cR*(.84f+.55f*bassMix)-dry.r*.24f*(1-bassMix));
         float dt=60.f/tempo*.75f*sr;
         float dL=dl.read(dt),dR=dr.read(dt*1.33f);
-        float delayWet=space*space*.24f, fb=.20f+space*.33f;
-        dl.write(o.l+dR*fb);dr.write(o.r+dL*fb);
+        float delayWet=space*fxEcho*.62f,fb=.22f+space*fxEcho*.36f;
+        dl.write(send.l+dR*fb);dr.write(send.r+dL*fb);
         o.l+=dL*delayWet;o.r+=dR*delayWet;
         float q[4];float sum=0;
         for(int i=0;i<4;++i){q[i]=rv[i].read(float(rv[i].b.size()-2));sum+=q[i];}
         for(int i=0;i<4;++i){
             damp[i]+=.24f*((q[i]-sum*.5f)-damp[i]);
-            rv[i].write((i%2?o.r:o.l)*.18f+damp[i]*(.55f+space*.20f));
+            rv[i].write((i%2?send.r:send.l)*.34f+damp[i]*(.54f+space*fxRoom*.27f));
         }
-        o.l+=(q[0]+q[1]-q[2])*.34f*space;o.r+=(q[2]+q[3]-q[0])*.34f*space;
+        o.l+=(q[0]+q[1]-q[2])*.77f*space*fxRoom;
+        o.r+=(q[2]+q[3]-q[0])*.77f*space*fxRoom;
+        // M/S high-pass on bass side only, preserving low-end mono compatibility.
+        float mid=(o.l+o.r)*.5f,side=(o.l-o.r)*.5f;
+        lowSide+=hpCoeff*(side-lowSide);float hi=side-lowSide;
+        lowSide2+=hpCoeff*(hi-lowSide2);
+        side=mix(side,hi-lowSide2,bassMix);
+        o={mid+side,mid-side};
         // Soft safety ceiling, not a mastering limiter.
         return {std::tanh(o.l*smooth.gain*1.6f)*.96f,std::tanh(o.r*smooth.gain*1.6f)*.96f};
     }

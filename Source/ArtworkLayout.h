@@ -66,3 +66,20 @@ inline SeppoLayout seppoLayout(int width,int height) {
     return out;
 }
 }
+
+namespace instinct {
+struct MuzzlePoint { float x,y; };
+inline float expressionStep(float current,float target,float seconds){
+    target=std::clamp(target,0.f,1.f);
+    float k=1.f-std::exp(-std::clamp(seconds,0.f,.1f)/(target>current?.065f:.11f));
+    float value=current+(target-current)*k;
+    return std::abs(value-target)<.001f?target:value;
+}
+inline MuzzlePoint muzzleWarp(float x,float y,float a){
+    a=std::clamp(a,0.f,1.f);
+    float dx=(x-201.f)/66.f,dy=(y-193.f)/60.f;
+    float w=std::max(0.f,1.f-dx*dx-dy*dy);w*=w;
+    // Lift, narrow and compress the snout; soft falloff preserves the portrait.
+    return {x+(x-201.f)*.40f*a*w,y+21.f*a*w+(y-193.f)*.26f*a*w};
+}
+}
